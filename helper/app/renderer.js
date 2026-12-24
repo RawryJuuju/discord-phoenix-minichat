@@ -100,6 +100,17 @@
     return typeof value === 'string' && /^https?:\/\//i.test(value);
   }
 
+  function isHexColor(value) {
+    return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+  }
+
+  function guildTagNode(guildTag) {
+    if (typeof guildTag !== 'string' || !guildTag.trim()) return null;
+    return h('span', { class: 'guild-tag', title: 'Server tag' },
+      h('span', { class: 'guild-tag-icon', 'aria-hidden': 'true' }, svgIcon('guild')),
+      h('span', { class: 'guild-tag-text', text: guildTag }));
+  }
+
   function svgIcon(kind) {
     const icons = {
       file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6Zm0 2.5L16.5 8H14V4.5ZM7 13h10v1.5H7V13Zm0 3.5h7V18H7v-1.5Z" fill="currentColor"/>',
@@ -107,6 +118,7 @@
       reply: '<path d="M9.5 7.5 4.3 12l5.2 4.5v-2.8h4.1c3.1 0 5.4 1.3 6.4 4.2.2-5.6-2.3-8.3-6.4-8.3H9.5V7.5Z" fill="currentColor"/>',
       sticker: '<path d="M5 3h14a2 2 0 0 1 2 2v8l-6 8H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm9 17.5L18.5 14H14v6.5ZM7.5 8.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Zm9 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Zm-8.4 5.2c.8 1.3 2 2 3.9 2s3.1-.7 3.9-2H8.1Z" fill="currentColor"/>',
       poll: '<path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm2 4v2h6V8H7Zm0 4v2h10v-2H7Zm0 4v2h4v-2H7Z" fill="currentColor"/>',
+      guild: '<path d="M19.8 4.2c-6.7-.2-11.2 1.8-13 5.8-.8 1.8-.5 3.8.4 5.2-1.1 1.4-1.9 3.1-2.4 5.1l1.7.5c1.7-4.3 4.4-7.2 8.8-9.2-3.6 2.2-6.3 4.9-7.8 8.3 4 2.5 9.6.3 11.1-4.4.8-2.5.9-6.4 1.2-11.3Z" fill="currentColor"/>',
       edit: '<path d="M4 17.2V20h2.8l8.5-8.5-2.8-2.8L4 17.2Zm14.7-9.3a1 1 0 0 0 0-1.4l-1.2-1.2a1 1 0 0 0-1.4 0l-1.3 1.3 2.8 2.8 1.1-1.5Z" fill="currentColor"/>',
       trash: '<path d="M7 7h10l-.8 12.1A2 2 0 0 1 14.2 21H9.8a2 2 0 0 1-2-1.9L7 7Zm2-3h6l1 2h3v2H5V6h3l1-2Z" fill="currentColor"/>',
       smile: '<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14ZM8.6 10a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 0 0 0 2.2Zm6.8 0a1.1 1.1 0 1 0 0-2.2 1.1 1.1 0 0 0 0 2.2ZM8 13.5c.8 1.8 2.2 2.7 4 2.7s3.2-.9 4-2.7H8Z" fill="currentColor"/>',
@@ -321,10 +333,13 @@
     if (!replyTo) return null;
     const name = replyTo.authorName || 'User';
     const snippet = replyTo.snippet || '';
+    const authorStyle = isHexColor(replyTo.authorColor) ? { '--author-color': replyTo.authorColor } : null;
     const line = h('div', { class: 'reply' },
       h('span', { class: 'reply-hook', 'aria-hidden': 'true' }),
       makeReplyAvatar(replyTo),
-      h('span', { class: 'reply-author', text: '@' + name }));
+      h('span', { class: 'reply-author', text: '@' + name, style: authorStyle }));
+    const tag = guildTagNode(replyTo.guildTag);
+    if (tag) line.append(tag);
     if (snippet) line.append(h('span', { class: 'reply-snippet', text: snippet }));
     return line;
   }
@@ -436,7 +451,10 @@
     const authorName = (message.author && message.author.name) || 'User';
     if (!grouped) {
       const head = h('div', { class: 'message-head' });
-      head.append(h('span', { class: 'author', text: authorName }));
+      const authorColor = message.author && isHexColor(message.author.color) ? message.author.color : null;
+      head.append(h('span', { class: 'author', text: authorName, style: authorColor ? { '--author-color': authorColor } : null }));
+      const tag = guildTagNode(message.author && message.author.guildTag);
+      if (tag) head.append(tag);
       if (!message.system) {
         const time = h('time', { class: 'timestamp', datetime: message.timestamp || '', text: formatClock(message.timestamp) });
         head.append(time);

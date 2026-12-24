@@ -1,5 +1,5 @@
 // @description Pop out any channel or DM into separate always-on-top MiniChat windows. Multiple pop-outs can stay open at once.
-// @version 3.1.0
+// @version 3.2.0
 // @author RawryJuuju
 // @platform desktop
 // @permissions gateway discord http
@@ -367,6 +367,124 @@
     return "";
   }
 
+  function roleColorMap(roles) {
+    var map = {};
+    if (!Array.isArray(roles)) return map;
+    for (var i = 0; i < roles.length; i++) {
+      var role = roles[i];
+      if (!role || typeof role.id !== "string" || typeof role.color !== "number" || !isFinite(role.color)) continue;
+      map[role.id] = {
+        color: role.color >>> 0 & 0xffffff,
+        position: typeof role.position === "number" && isFinite(role.position) ? role.position : 0
+      };
+    }
+    return map;
+  }
+
+  function memberRoleColor(message, session) {
+    var member = message && message.member;
+    var memberRoles = member && Array.isArray(member.roles) ? member.roles : [];
+    if (!memberRoles.length && message && message.author && session && session.memberRoles) {
+      memberRoles = session.memberRoles[message.author.id] || [];
+    }
+    var map = session && session.guildRoles;
+    if (!map || !memberRoles.length) return null;
+    var best = null;
+    var bestPosition = -1;
+    for (var i = 0; i < memberRoles.length; i++) {
+      var role = map[memberRoles[i]];
+      if (role && role.color > 0 && role.position >= bestPosition) {
+        best = role;
+        bestPosition = role.position;
+      }
+    }
+    return best ? hexColor(best.color) : null;
+  }
+
+  function primaryGuildTag(author) {
+    var primary = author && author.primary_guild;
+    if (!primary || typeof primary !== "object" || primary.identity_enabled !== true) return "";
+    return cleanInline(typeof primary.tag === "string" ? primary.tag : "", 20);
+  }
+
+  // Discord renders role names in the highest colored role. Phoenix caches the
+  // guild object (including role colors) locally, so this is fast and offline.
+  async function ensureGuildRoles(session) {
+    if (!session || session.guildRoles) return;
+    session.guildRoles = {};
+    var info = session.channelInfo || {};
+    var guildId = typeof info.guild_id === "string" && info.guild_id ? info.guild_id : "";
+    if (!guildId) return;
+    var map = null;
+    try {
+      if (phoenix.stores && typeof phoenix.stores.sql === "function") {
+        var rows = await phoenix.stores.sql(
+          "SELECT CAST(v AS TEXT) AS guild_json FROM guilds WHERE k = '0' || ? LIMIT 1",
+          guildId
+        );
+        if (Array.isArray(rows) && rows[0] && typeof rows[0].guild_json === "string") {
+          var guild = null;
+          try { guild = JSON.parse(rows[0].guild_json); } catch (parseErr) {}
+          var guildRoles = guild && Array.isArray(guild.roles) ? guild.roles : (guild && guild.properties && Array.isArray(guild.properties.roles) ? guild.properties.roles : null);
+          if (guildRoles) map = roleColorMap(guildRoles);
+        }
+      }
+    } catch (cacheErr) {}
+    if (!map) {
+      try {
+        var res = await phoenix.discord.get("/guilds/" + guildId + "/roles");
+        if (res && res.ok && Array.isArray(res.json())) map = roleColorMap(res.json());
+      } catch (roleErr) {}
+    }
+    if (!session.closed && sessions.get(session.channelId) === session) {
+      session.guildRoles = map || {};
+      markDirty(session);
+    }
+  }
+
+  // REST channel messages often omit the partial `member` object. Phoenix's
+  // member cache still has each user's role IDs, so fill them in by author.
+  async function ensureMemberRoles(session, messages) {
+    if (!session || !phoenix.stores || typeof phoenix.stores.sql !== "function") return;
+    var info = session.channelInfo || {};
+    var guildId = typeof info.guild_id === "string" && info.guild_id ? info.guild_id : "";
+    if (!guildId) return;
+    if (!session.memberRoles) session.memberRoles = {};
+    var known = session.memberRoles;
+    var need = [];
+    var seen = {};
+    function consider(author, member) {
+      if (!author || typeof author.id !== "string" || !author.id) return;
+      if (member && Array.isArray(member.roles) && member.roles.length) return;
+      if (Object.prototype.hasOwnProperty.call(known, author.id) || seen[author.id]) return;
+      seen[author.id] = true;
+      need.push(author.id);
+    }
+    for (var i = 0; i < messages.length; i++) {
+      var m = messages[i];
+      if (!m || typeof m !== "object") continue;
+      consider(m.author, m.member);
+      if (m.referenced_message && typeof m.referenced_message === "object") consider(m.referenced_message.author, m.referenced_message.member);
+    }
+    if (!need.length) return;
+    var placeholders = need.map(function () { return "?"; }).join(",");
+    try {
+      var sql = "SELECT CAST(v AS TEXT) AS member_json FROM members WHERE k LIKE '0' || ? || ':%' AND json_extract(v,'$.user_id') IN (" + placeholders + ") LIMIT " + need.length;
+      var rows = await phoenix.stores.sql.apply(phoenix.stores, [sql, guildId].concat(need));
+      if (Array.isArray(rows)) {
+        for (var r = 0; r < rows.length; r++) {
+          var row = rows[r];
+          if (!row || typeof row.member_json !== "string") continue;
+          var member = null;
+          try { member = JSON.parse(row.member_json); } catch (parseErr) {}
+          if (member && typeof member.user_id === "string" && Array.isArray(member.roles)) {
+            session.memberRoles[member.user_id] = member.roles.slice(0, 64).filter(function (id) { return typeof id === "string"; });
+          }
+        }
+      }
+    } catch (cacheErr) {}
+  }
+
   function buildReplyTo(message, session) {
     var ref = message.referenced_message;
     if (!ref && message.message_reference && typeof message.message_reference.message_id === "string" && session) {
@@ -374,12 +492,23 @@
       if (at !== -1) ref = session.messages[at];
     }
     if (!ref || typeof ref !== "object") return null;
-    return {
+    var reply = {
       authorId: ref.author && typeof ref.author.id === "string" ? ref.author.id : "",
       authorName: displayName(ref.author),
       avatarUrl: avatarUrlFor(ref.author),
       snippet: replySnippet(ref)
     };
+    var colorSource = ref;
+    if (session && message.message_reference && typeof message.message_reference.message_id === "string") {
+      var colorAt = indexOfMessage(session, message.message_reference.message_id);
+      var cachedRef = colorAt === -1 ? null : session.messages[colorAt];
+      if (cachedRef && cachedRef.member && Array.isArray(cachedRef.member.roles)) colorSource = cachedRef;
+    }
+    var color = memberRoleColor(colorSource, session);
+    if (color) reply.authorColor = color;
+    var guildTag = primaryGuildTag(ref.author);
+    if (guildTag) reply.guildTag = guildTag;
+    return reply;
   }
 
   function normalizeMessage(message, session) {
@@ -396,13 +525,18 @@
     if (!content.trim() && attachments.length === 0 && embeds.length === 0 && stickers.length === 0 && !poll && reactions.length === 0) {
       return null;
     }
+    var normalizedAuthor = {
+      id: typeof author.id === "string" ? author.id : "",
+      name: displayName(author),
+      avatarUrl: avatarUrlFor(author)
+    };
+    var authorColor = memberRoleColor(message, session);
+    if (authorColor) normalizedAuthor.color = authorColor;
+    var guildTag = primaryGuildTag(author);
+    if (guildTag) normalizedAuthor.guildTag = guildTag;
     var out = {
       id: message.id,
-      author: {
-        id: typeof author.id === "string" ? author.id : "",
-        name: displayName(author),
-        avatarUrl: avatarUrlFor(author)
-      },
+      author: normalizedAuthor,
       timestamp: typeof message.timestamp === "string" ? message.timestamp : new Date().toISOString(),
       editedTimestamp: typeof message.edited_timestamp === "string" ? message.edited_timestamp : null,
       content: content,
@@ -579,6 +713,8 @@
     return {
       channelId: channelId,
       channelInfo: null,
+      guildRoles: null,
+      memberRoles: {},
       messages: [],
       loading: true,
       initialLoaded: false,
@@ -634,6 +770,8 @@
         }
       }
       if (session.closed || sessions.get(session.channelId) !== session) return;
+      await ensureGuildRoles(session);
+      if (session.closed || sessions.get(session.channelId) !== session) return;
       var res = await phoenix.discord.get("/channels/" + session.channelId + "/messages?limit=" + cfg.maxMessages);
       if (!res || !res.ok) {
         var status = res && typeof res.status === "number" ? res.status : "?";
@@ -644,6 +782,8 @@
       if (session.closed || sessions.get(session.channelId) !== session) return;
       list.reverse();
       session.messages = list.filter(function (m) { return m && typeof m.id === "string"; }).slice(-MAX_CACHED_MESSAGES);
+      await ensureMemberRoles(session, session.messages);
+      if (session.closed || sessions.get(session.channelId) !== session) return;
       session.initialLoaded = true;
       session.retryCount = 0;
       session.lastUpdated = new Date().toISOString();

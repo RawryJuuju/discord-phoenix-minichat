@@ -31,7 +31,7 @@ function iso(minute) {
 }
 
 test("manifest, header button, and settings are registered with pop-out defaults", async (t) => {
-  assert.match(SRC, /@version 3\.1\.0/);
+  assert.match(SRC, /@version 3\.2\.0/);
   assert.match(SRC, /@permissions gateway discord http/);
   assert.doesNotMatch(SRC, /console\.log/);
   const host = createHost();
@@ -153,6 +153,57 @@ test("normalization handles mentions, replies, attachments, embeds, stickers, po
   assert.equal(m4.reactions[0].count, 2);
   assert.equal(m4.reactions[1].emojiUrl, "https://cdn.discordapp.com/emojis/456.gif?size=32");
   assert.equal(m4.replyTo, null);
+});
+
+test("author role colors, primary guild tags, and reply author decorations are enriched for the Discord-like header", async (t) => {
+  const greenAuthor = { id: "a-green", username: "ambig", global_name: "Ambigu22", primary_guild: { tag: "EJV4", badge: "hash", identity_enabled: true, identity_guild_id: "g1" } };
+  const host = createHost({
+    guildRoles: {
+      g1: [
+        { id: "r-zero", color: 0, position: 99 },
+        { id: "r-red", color: 0xff3344, position: 2 },
+        { id: "r-green", color: 0x1db954, position: 7 },
+      ],
+    },
+    membersByGuild: {
+      g1: [
+        { user: greenAuthor, roles: ["r-red", "r-green", "r-zero"] },
+        { user: { id: "a-plain", username: "plain", global_name: "Plain" }, roles: [] },
+      ],
+    },
+    messagesByChannel: {
+      "111": [
+        raw({ id: "c1", channel_id: "111", timestamp: iso(1), content: "colored name", author: greenAuthor }),
+        raw({ id: "c2", channel_id: "111", timestamp: iso(2), content: "plain name", author: { id: "a-plain", username: "plain", global_name: "Plain", primary_guild: { tag: "HID", identity_enabled: false } } }),
+        raw({ id: "c3", channel_id: "111", timestamp: iso(3), content: "replying to a decorated author", author: { id: "a2", username: "budi", global_name: "Budi" }, message_reference: { message_id: "c1" } }),
+        raw({ id: "c4", channel_id: "111", timestamp: iso(4), content: "explicit member roles win", author: { id: "a3", username: "dewi", global_name: "Dewi" }, member: { roles: ["r-red"] } }),
+      ],
+    },
+  });
+  after(t, host);
+  const state = await openChannel(host, "111");
+  const [colored, plain, reply, explicitMember] = state.messages;
+  assert.equal(colored.author.color, "#1db954");
+  assert.equal(colored.author.guildTag, "EJV4");
+  assert.equal(Object.prototype.hasOwnProperty.call(plain.author, "color"), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(plain.author, "guildTag"), false);
+  assert.deepEqual(reply.replyTo, {
+    authorId: "a-green",
+    authorName: "Ambigu22",
+    avatarUrl: "https://cdn.discordapp.com/embed/avatars/0.png",
+    snippet: "colored name",
+    authorColor: "#1db954",
+    guildTag: "EJV4",
+  });
+  assert.equal(explicitMember.author.color, "#ff3344");
+  const roleQuery = host.storeCalls.find((call) => /FROM guilds WHERE/i.test(call.query));
+  assert.ok(roleQuery, "guild role query was not made");
+  assert.deepEqual(JSON.parse(JSON.stringify(roleQuery.args)), ["g1"]);
+  assert.match(roleQuery.query, /k = '0' \|\| \? LIMIT 1/);
+  const memberQuery = host.storeCalls.find((call) => /FROM members WHERE k LIKE '0'/i.test(call.query));
+  assert.ok(memberQuery, "cached member role lookup was not made when REST messages lacked member.roles");
+  assert.match(memberQuery.query, /json_extract\(v,'\$\.user_id'\) IN \(\?,\?,\?\) LIMIT 3/);
+  assert.deepEqual(JSON.parse(JSON.stringify(memberQuery.args)), ["g1", "a-green", "a-plain", "a2"]);
 });
 
 test("multiple channels open at once, stay independent, and gateway updates only touch their channel", async (t) => {

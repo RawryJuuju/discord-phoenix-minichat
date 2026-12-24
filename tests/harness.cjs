@@ -122,6 +122,7 @@ function createHost(options = {}) {
       { id: "7003", name: "gone", animated: false, available: false }
     ]
   });
+  let guildRoles = clone(options.guildRoles || {});
   let getHandler = options.get || null;
   let postHandler = options.post || null;
   let putHandler = options.put || null;
@@ -379,7 +380,7 @@ function createHost(options = {}) {
     if (headers["X-MiniChat-Token"] !== HELPER_TOKEN) return helperReply(403, { ok: false, error: "forbidden" });
     const p = requestUrl.pathname;
     if (method === "GET" && p === "/health") {
-      return helperReply(200, { ok: true, app: "minichat-helper", version: "3.1.0", pid: 1234, windows: Array.from(helper.windows) });
+      return helperReply(200, { ok: true, app: "minichat-helper", version: "3.2.0", pid: 1234, windows: Array.from(helper.windows) });
     }
     if (method === "GET" && p === "/windows") {
       return helperReply(200, { ok: true, channels: Array.from(helper.windows) });
@@ -459,6 +460,24 @@ function createHost(options = {}) {
             ? [{ emojis_json: JSON.stringify(guildEmojis[gid]) }]
             : [];
         }
+        if (/FROM guilds/i.test(query)) {
+          const gid = args[0];
+          return Object.prototype.hasOwnProperty.call(guildRoles, gid)
+            ? [{ guild_json: JSON.stringify({ roles: guildRoles[gid] }) }]
+            : [];
+        }
+        if (/FROM members WHERE k LIKE '0'/i.test(query) && args.length > 1) {
+          const gid = args[0];
+          const ids = args.slice(1).map(String);
+          return (membersByGuild[gid] || [])
+            .filter((member) => ids.includes(String((member.user && member.user.id) || member.user_id)))
+            .map((member) => ({
+              member_json: JSON.stringify({
+                user_id: String((member.user && member.user.id) || member.user_id),
+                roles: Array.isArray(member.roles) ? member.roles : [],
+              }),
+            }));
+        }
         if (!/FROM members/i.test(query)) return [];
         const guildId = args[0];
         const pat = String(args[1] || "%%").replace(/%/g, "").toLowerCase();
@@ -534,6 +553,7 @@ function createHost(options = {}) {
     setDeleteHandler(handler) { deleteHandler = handler; },
     setMembersByGuild(map) { membersByGuild = clone(map); },
     setGuildEmojis(map) { guildEmojis = clone(map); },
+    setGuildRoles(map) { guildRoles = clone(map); },
     setHelperDown(down) { helperDown = !!down; helper.down = !!down; },
     setHelperDelay(ms) { helperDelay = ms; },
     getToken() { return HELPER_TOKEN; }

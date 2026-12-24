@@ -1,19 +1,30 @@
 :root {
-  --font: "gg sans", "Noto Sans", "Segoe UI", system-ui, sans-serif;
+  --font: "gg sans", "Segoe UI Variable Text", "Segoe UI", "Noto Sans", system-ui, sans-serif;
   --mono: "JetBrains Mono", "Cascadia Mono", Consolas, "Courier New", monospace;
 }
 
+/* Dark follows Discord's native dark surface palette. */
 .theme-dark {
   --bg: #313338;
   --bg-header: #2b2d31;
   --bg-elevated: #2b2d31;
+  --bg-panel: #2b2d31;
   --composer-bg: #383a40;
-  --bg-hover: rgba(255, 255, 255, 0.065);
-  --border: rgba(255, 255, 255, 0.085);
+  --bg-hover: rgba(255, 255, 255, 0.045);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
   --text: #dbdee1;
   --text-strong: #f2f3f5;
   --text-muted: #a3a6ad;
-  --text-faint: #7f858f;
+  --text-faint: #7f8697;
+  --author-default: #f2f3f5;
+  --reply-line: #6d7287;
+  --reply-snippet: #dbdee1;
+  --mentioned-bg: rgba(240, 178, 50, 0.09);
+  --mentioned-hover: rgba(240, 178, 50, 0.14);
+  --guild-tag-bg: #42465a;
+  --guild-tag-text: #eef0ff;
+  --guild-tag-icon-bg: #278b65;
   --accent: #5865f2;
   --accent-hover: #4752c4;
   --link: #00a8fc;
@@ -25,69 +36,75 @@
   --code-bg: #2b2d31;
   --embed-bg: #2b2d31;
   --quote: #5c5e66;
-  --mention-bg: rgba(88, 101, 242, 0.32);
+  --mention-bg: rgba(88, 101, 242, 0.3);
   --mention-text: #c9cdfb;
-  --reply-me-bg: rgba(240, 178, 50, 0.11);
-  --reply-me-bg-hover: rgba(240, 178, 50, 0.17);
-  --reply-me-accent: #f0b232;
-  --reply-me-text: #ffdf9e;
-  --scroll-thumb: #1e1f22;
+  --scroll-thumb: #202126;
   --scroll-thumb-hover: #4e5058;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  --skeleton: rgba(255, 255, 255, 0.065);
+  --skeleton: rgba(255, 255, 255, 0.06);
   --skeleton-hi: rgba(255, 255, 255, 0.12);
+  --avatar-bg: #232428;
 }
 
+/* Light matches the soft lavender Discord theme in the reference chat. */
 .theme-light {
-  --bg: #ffffff;
-  --bg-header: #f2f3f5;
-  --bg-elevated: #f2f3f5;
-  --composer-bg: #f2f3f5;
-  --bg-hover: rgba(6, 6, 7, 0.045);
-  --border: rgba(6, 6, 7, 0.085);
-  --text: #313338;
-  --text-strong: #060607;
-  --text-muted: #5c5e66;
-  --text-faint: #80848e;
+  --bg: #dcdffb;
+  --bg-header: #cbd0f3;
+  --bg-elevated: #eceeff;
+  --bg-panel: #eceeff;
+  --composer-bg: #e9ebff;
+  --bg-hover: rgba(45, 49, 96, 0.065);
+  --border: rgba(37, 42, 90, 0.12);
+  --border-strong: rgba(37, 42, 90, 0.22);
+  --text: #19191d;
+  --text-strong: #15151a;
+  --text-muted: #51536b;
+  --text-faint: #74758b;
+  --author-default: #17171d;
+  --reply-line: #73758d;
+  --reply-snippet: #19191d;
+  --mentioned-bg: #dedaec;
+  --mentioned-hover: #d5d0e6;
+  --guild-tag-bg: #4a4a55;
+  --guild-tag-text: #e7e7ef;
+  --guild-tag-icon-bg: #2fa372;
   --accent: #5865f2;
   --accent-hover: #4752c4;
-  --link: #006ce7;
+  --link: #285bc9;
   --danger: #c93236;
-  --danger-bg: #fdecec;
-  --danger-border: #f4c7c8;
-  --ok: #1b7f3b;
-  --logo-cut: #f2f3f5;
-  --code-bg: #f2f3f5;
-  --embed-bg: #f2f3f5;
-  --quote: #b5bac1;
-  --mention-bg: #e7e9fd;
-  --mention-text: #3d4bc4;
-  --reply-me-bg: rgba(240, 178, 50, 0.18);
-  --reply-me-bg-hover: rgba(240, 178, 50, 0.27);
-  --reply-me-accent: #d99a12;
-  --reply-me-text: #6b4700;
-  --scroll-thumb: #c9ccd1;
-  --scroll-thumb-hover: #a9adb5;
-  --shadow: 0 8px 22px rgba(0, 0, 0, 0.14);
-  --skeleton: rgba(6, 6, 7, 0.065);
-  --skeleton-hi: rgba(6, 6, 7, 0.12);
+  --danger-bg: #f7e0e4;
+  --danger-border: #e8b8bd;
+  --ok: #16753f;
+  --logo-cut: #cbd0f3;
+  --code-bg: #cfd3f1;
+  --embed-bg: #d4d7f3;
+  --quote: #8588a4;
+  --mention-bg: rgba(88, 101, 242, 0.18);
+  --mention-text: #3444b8;
+  --scroll-thumb: rgba(90, 94, 140, 0.22);
+  --scroll-thumb-hover: rgba(72, 76, 126, 0.42);
+  --shadow: 0 8px 22px rgba(35, 39, 88, 0.16);
+  --skeleton: rgba(39, 43, 97, 0.07);
+  --skeleton-hi: rgba(39, 43, 97, 0.14);
+  --avatar-bg: #cdd0ec;
 }
 
 * { box-sizing: border-box; }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 body {
   font-family: var(--font);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.375;
   background: var(--bg);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   user-select: none;
   border: 1px solid var(--border);
   outline: none;
 }
 .hidden { display: none !important; }
-::selection { background: rgba(88, 101, 242, 0.38); }
+::selection { background: rgba(88, 101, 242, 0.32); }
 
 .app {
   position: relative;
@@ -134,6 +151,7 @@ body {
 .close-btn:hover { background: var(--danger); color: #ffffff; }
 .icon-btn.spinning svg { animation: spin 0.9s linear infinite; }
 .icon-btn:focus-visible, .send-btn:focus-visible, .jump-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.jump-chat-btn:hover { background: var(--mention-bg); color: var(--accent); }
 
 /* ---------- Error banner ---------- */
 .banner {
@@ -158,66 +176,67 @@ body {
   flex-direction: column;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 10px 0 2px;
+  padding: 10px 0 6px;
   outline: none;
   scrollbar-width: thin;
   scrollbar-color: var(--scroll-thumb) transparent;
   overscroll-behavior: contain;
 }
-.scroller::-webkit-scrollbar { width: 9px; }
+.scroller::-webkit-scrollbar { width: 10px; }
 .scroller::-webkit-scrollbar-track { background: transparent; }
-.scroller::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 8px; border: 2px solid var(--bg); background-clip: padding-box; }
+.scroller::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 8px; border: 3px solid transparent; background-clip: padding-box; }
 .scroller::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); background-clip: padding-box; }
-
-.messages {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  padding: 0 10px 2px 14px;
-  min-width: 0;
-}
-
-/* Date divider */
+.messages { margin-top: auto; display: flex; flex-direction: column; }
 .divider {
-  display: flex; align-items: center; gap: 10px;
-  margin: 14px 2px 6px;
+  display: flex; align-items: center; gap: 8px;
+  margin: 14px 8px 5px;
   color: var(--text-faint);
   font-size: 11px; font-weight: 600; letter-spacing: 0.025em; text-transform: uppercase;
   user-select: none;
 }
 .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 
-/* Message rows */
+/* ---------- Discord message rows ---------- */
 .message {
-  display: flex; gap: 12px; position: relative;
-  padding: 3px 4px 2px 2px; border-radius: 6px;
+  display: flex; gap: 16px; position: relative; align-items: flex-start;
+  padding: 2px 52px 2px 16px; margin: 0; border-radius: 0;
+  background: transparent;
   user-select: text;
-  transition: background 0.1s ease;
+  transition: background 0.08s ease;
 }
-.message:not(.grouped) { margin-top: 11px; }
-.message.grouped { padding-top: 1px; padding-bottom: 1px; }
-.message:hover { background: var(--bg-hover); }
+.message:not(.grouped) { margin-top: 17px; }
+.message.grouped { padding-top: 1px; padding-bottom: 1px; margin-top: 0; }
+.message:hover, .message:focus-within { background: var(--bg-hover); z-index: 2; }
+
+/* Reply to one of our messages uses the native "mentioned" row tint, never a badge or rail. */
+.message.reply-to-me { background: var(--mentioned-bg); }
+.message.reply-to-me:hover, .message.reply-to-me:focus-within { background: var(--mentioned-hover); }
+
 .avatar-wrap { flex: 0 0 40px; width: 40px; height: 40px; margin-top: 2px; }
-.avatar { display: block; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--bg-elevated); }
+.avatar { display: block; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--avatar-bg); }
 .avatar-fallback {
   display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
   color: #ffffff; font-size: 16px; font-weight: 700; letter-spacing: 0.01em;
   background: var(--avatar-color, #5865f2); user-select: none;
 }
-.avatar-spacer { flex: 0 0 40px; width: 40px; }
-.message-body { flex: 1 1 auto; min-width: 0; padding-right: 2px; }
-.message-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
-.author { font-size: 14.5px; font-weight: 600; color: var(--text-strong); overflow-wrap: anywhere; }
-.timestamp { font-size: 11px; color: var(--text-faint); white-space: nowrap; }
-.edited { font-size: 10.5px; color: var(--text-faint); }
-.msg-content { font-size: 14px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; word-break: break-word; }
+.avatar-spacer { flex: 0 0 40px; width: 40px; height: 1px; }
+.message-body { flex: 1 1 auto; min-width: 0; padding-right: 0; }
+.message-head { display: flex; align-items: center; flex-wrap: wrap; gap: 0 6px; min-height: 22px; }
+.author {
+  font-size: 15px; font-weight: 600; line-height: 1.375;
+  color: var(--author-color, var(--author-default));
+  overflow-wrap: anywhere;
+}
+.timestamp { font-size: 11.5px; font-weight: 500; line-height: 1.375; color: var(--text-faint); white-space: nowrap; margin-left: 1px; }
+.edited { font-size: 10px; line-height: 1.375; color: var(--text-faint); }
+.msg-content { font-size: 15px; line-height: 1.375; color: var(--text); overflow-wrap: anywhere; word-break: break-word; }
 .msg-content strong { font-weight: 700; color: var(--text-strong); }
 .msg-content em { font-style: italic; }
 .msg-content s { text-decoration: line-through; }
 .msg-content u { text-decoration: underline; text-underline-offset: 2px; }
 .msg-content .link { color: var(--link); text-decoration: none; cursor: pointer; }
 .msg-content .link:hover { text-decoration: underline; }
-.mention { background: var(--mention-bg); color: var(--mention-text); border-radius: 4px; padding: 0 4px; margin: 0 1px; font-weight: 600; }
+.mention { background: var(--mention-bg); color: var(--mention-text); border-radius: 3px; padding: 0 3px; margin: 0 1px; font-weight: 500; }
 .inline-code {
   font-family: var(--mono); font-size: 0.86em; color: var(--text);
   background: var(--code-bg); border: 1px solid var(--border); border-radius: 4px;
@@ -236,22 +255,38 @@ blockquote { margin: 4px 0; padding: 0 0 0 10px; border-left: 3px solid var(--qu
 .spoiler:hover { background: var(--mention-bg); color: inherit; }
 .emoji { width: 22px; height: 22px; vertical-align: -5px; object-fit: contain; margin: 0 1px; }
 
-/* Reply preview sits at the top of the whole message, above the author row. */
-.message.has-reply { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; row-gap: 1px; align-items: start; }
-.message.has-reply > .reply { grid-column: 1 / -1; }
-.reply { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 24px; padding-left: 18px; margin-bottom: 1px; color: var(--text-muted); font-size: 12px; line-height: 1.3; }
-.reply-hook { flex: 0 0 26px; width: 26px; height: 24px; border-left: 2px solid var(--text-faint); border-bottom: 2px solid var(--text-faint); border-bottom-left-radius: 9px; opacity: 0.6; }
-.reply-avatar { flex: 0 0 20px; width: 20px; height: 20px; border-radius: 50%; object-fit: cover; background: var(--bg-elevated); }
-.reply-avatar-fallback { display: grid; place-items: center; color: #ffffff; font-size: 9px; font-weight: 700; background: var(--avatar-color, #5865f2); user-select: none; }
-.reply-author { font-weight: 600; color: var(--mention-text); white-space: nowrap; }
-.reply-snippet { color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-/* Discord's default mention highlight: warm background + warning rail when a reply points at our message. */
-.message.reply-to-me { background: var(--reply-me-bg); box-shadow: inset 3px 0 0 var(--reply-me-accent); }
-.message.reply-to-me:hover { background: var(--reply-me-bg-hover); }
-.message.reply-to-me .reply-hook { border-color: var(--reply-me-accent); opacity: 0.95; }
-.message.reply-to-me .reply-author { color: var(--reply-me-text); background: var(--reply-me-bg-hover); border-radius: 4px; padding: 0 4px; margin-left: -4px; }
+/* ---------- Discord server tag pill ---------- */
+.guild-tag {
+  display: inline-flex; align-items: center; gap: 3px; flex: 0 1 auto;
+  height: 17px; max-width: 112px; padding: 0 5px 0 2px; border-radius: 4px;
+  background: var(--guild-tag-bg); color: var(--guild-tag-text);
+  font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: 0; white-space: nowrap;
+  vertical-align: middle;
+}
+.guild-tag-icon {
+  flex: 0 0 13px; width: 13px; height: 13px; border-radius: 3px;
+  display: grid; place-items: center; background: var(--guild-tag-icon-bg); color: #f4fffa;
+}
+.guild-tag-icon svg { width: 10px; height: 10px; display: block; }
+.guild-tag-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-/* Attachments */
+/* ---------- Native Discord reply preview ---------- */
+.message.has-reply { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 16px; row-gap: 1px; align-items: start; }
+.message.has-reply > .reply { grid-column: 1 / -1; }
+.reply { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 24px; padding: 0 0 1px 8px; margin: 0; color: var(--text-muted); font-size: 13px; line-height: 1.3; }
+.reply-hook {
+  flex: 0 0 26px; width: 26px; height: 23px; margin-right: 1px;
+  border-top: 2px solid var(--reply-line); border-right: 2px solid var(--reply-line);
+  border-top-right-radius: 10px; opacity: 0.78;
+}
+.reply-avatar { flex: 0 0 20px; width: 20px; height: 20px; border-radius: 50%; object-fit: cover; background: var(--avatar-bg); }
+.reply-avatar-fallback { display: grid; place-items: center; color: #ffffff; font-size: 9px; font-weight: 700; background: var(--avatar-color, #5865f2); user-select: none; }
+.reply-author { font-weight: 500; color: var(--author-color, var(--author-default)); white-space: nowrap; }
+.reply .guild-tag { height: 16px; padding: 0 4px 0 2px; font-size: 10.5px; }
+.reply .guild-tag-icon { flex-basis: 12px; width: 12px; height: 12px; }
+.reply-snippet { color: var(--reply-snippet); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* ---------- Attachments ---------- */
 .attachments { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; max-width: 100%; align-items: flex-start; }
 .attachment-image-link { display: block; line-height: 0; max-width: min(100%, 360px); border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: var(--bg-elevated); cursor: pointer; }
 .attachment-image { display: block; width: auto; height: auto; max-width: 100%; max-height: 280px; object-fit: contain; }
@@ -269,7 +304,7 @@ blockquote { margin: 4px 0; padding: 0 0 0 10px; border-left: 3px solid var(--qu
 .file-name { font-size: 13px; font-weight: 600; color: var(--text-strong); overflow-wrap: anywhere; }
 .file-size { font-size: 11px; color: var(--text-faint); }
 
-/* Embeds */
+/* ---------- Embeds ---------- */
 .embed {
   display: flex; flex-direction: column; gap: 4px;
   margin-top: 6px; padding: 10px 12px 11px; max-width: 100%;
@@ -297,7 +332,7 @@ blockquote { margin: 4px 0; padding: 0 0 0 10px; border-left: 3px solid var(--qu
 .embed-footer img { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }
 .embed-footer-time { margin-left: auto; white-space: nowrap; }
 
-/* Stickers, polls, reactions */
+/* ---------- Stickers, polls, reactions ---------- */
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
 .tag {
   display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
@@ -307,14 +342,18 @@ blockquote { margin: 4px 0; padding: 0 0 0 10px; border-left: 3px solid var(--qu
 .tag svg { width: 14px; height: 14px; flex: 0 0 14px; }
 .tag-text { overflow-wrap: anywhere; }
 .sticker-img { width: 72px; height: 72px; object-fit: contain; display: block; margin-top: 5px; }
-.reactions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .reaction {
-  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 7px;
-  border-radius: 7px; border: 1px solid var(--border); background: var(--bg-elevated);
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px;
+  border-radius: 8px; border: 1px solid var(--border); background: var(--bg-elevated);
   font-size: 12px; font-weight: 600; color: var(--text-muted);
 }
+.reaction:hover { border-color: var(--accent); }
+.reaction.active { border-color: var(--accent); background: var(--mention-bg); color: var(--mention-text); }
 .reaction-emoji { font-size: 14px; line-height: 1; }
 .reaction img { width: 15px; height: 15px; object-fit: contain; }
+.reaction:disabled { opacity: 0.6; cursor: default; }
+.reaction { font-family: inherit; cursor: pointer; transition: border-color 0.12s ease, background 0.12s ease; }
 .message.system { color: var(--text-muted); font-size: 13px; padding-top: 6px; padding-bottom: 6px; }
 .message.system .msg-content { color: var(--text-muted); font-size: 13px; }
 
@@ -355,18 +394,18 @@ blockquote { margin: 4px 0; padding: 0 0 0 10px; border-left: 3px solid var(--qu
 .jump-btn:hover { border-color: var(--accent); transform: translateX(-50%) translateY(-1px); }
 
 /* ---------- Composer ---------- */
-.composer-wrap { position: relative; flex: 0 0 auto; padding: 0 14px 6px; background: var(--bg); }
+.composer-wrap { position: relative; flex: 0 0 auto; padding: 0 16px 7px; background: var(--bg); }
 .composer {
   display: flex; align-items: flex-end; gap: 8px;
-  padding: 7px 8px 7px 14px; border-radius: 10px;
+  padding: 7px 8px 7px 14px; border-radius: 8px;
   background: var(--composer-bg); border: 1px solid transparent;
   transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
-.composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.composer:focus-within { border-color: var(--border-strong); box-shadow: 0 0 0 1px var(--border-strong) inset; }
 #input {
   flex: 1 1 auto; min-width: 0; height: 24px; min-height: 24px; max-height: 120px;
   margin: 0; padding: 2px 0 0; border: 0; outline: 0; resize: none; overflow-y: auto;
-  background: transparent; color: var(--text); font-family: inherit; font-size: 14.5px; line-height: 1.38;
+  background: transparent; color: var(--text); font-family: inherit; font-size: 15px; line-height: 1.38;
   user-select: text; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
 }
 #input::placeholder { color: var(--text-faint); opacity: 1; }
@@ -390,21 +429,17 @@ blockquote { margin: 4px 0; padding: 0 0 0 10px; border-left: 3px solid var(--qu
 .char-count { flex: 0 0 auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .char-count.warn { color: var(--danger); font-weight: 600; }
 
-/* ---------- Title bar extras ---------- */
-.jump-chat-btn:hover { background: var(--mention-bg); color: var(--accent); }
-
 /* ---------- Message hover actions ---------- */
-.message:hover, .message:focus-within { z-index: 2; }
 .message-actions {
-  position: absolute; top: -12px; right: 8px; z-index: 4;
-  display: flex; align-items: center; gap: 2px; padding: 3px;
-  background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 8px;
+  position: absolute; top: -14px; right: 10px; z-index: 4;
+  display: flex; align-items: center; gap: 1px; padding: 3px;
+  background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px;
   box-shadow: var(--shadow); opacity: 0; pointer-events: none;
   transition: opacity 0.1s ease;
 }
 .message:hover .message-actions, .message:focus-within .message-actions, .message-actions.open { opacity: 1; pointer-events: auto; }
 .message-actions button {
-  width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px;
+  width: 26px; height: 26px; padding: 0; border: 0; border-radius: 5px;
   display: grid; place-items: center; background: transparent; color: var(--text-muted);
   cursor: pointer; font-family: inherit;
 }
@@ -415,10 +450,6 @@ blockquote { margin: 4px 0; padding: 0 0 0 10px; border-left: 3px solid var(--qu
 .message-actions button.quick-react { font-size: 17px; line-height: 1; }
 .message-actions button.quick-react:hover { background: var(--mention-bg); }
 .message-actions button.quick-react.active { background: var(--mention-bg); outline: 1px solid var(--accent); }
-.reaction { font-family: inherit; cursor: pointer; transition: border-color 0.12s ease, background 0.12s ease; }
-.reaction:hover { border-color: var(--accent); }
-.reaction.active { border-color: var(--accent); background: var(--mention-bg); color: var(--mention-text); }
-.reaction:disabled { opacity: 0.6; cursor: default; }
 
 /* ---------- Inline edit and delete confirmation ---------- */
 .edit-box { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
@@ -477,9 +508,9 @@ blockquote { margin: 4px 0; padding: 0 0 0 10px; border-left: 3px solid var(--qu
 
 /* ---------- Mention autocomplete ---------- */
 .mention-popup {
-  position: absolute; left: 14px; right: 14px; bottom: 100%; z-index: 12;
+  position: absolute; left: 16px; right: 16px; bottom: 100%; z-index: 12;
   margin-bottom: 4px; max-height: 224px; overflow-y: auto; padding: 5px;
-  background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px;
   box-shadow: var(--shadow); scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent;
 }
 .mention-item {
@@ -501,13 +532,13 @@ blockquote { margin: 4px 0; padding: 0 0 0 10px; border-left: 3px solid var(--qu
 
 /* ---------- Discord emoji picker ---------- */
 .emoji-picker {
-  position: absolute; left: 12px; right: 12px; bottom: 68px; z-index: 30;
+  position: absolute; left: 12px; right: 12px; bottom: 70px; z-index: 30;
   display: flex; flex-direction: column; max-height: min(340px, calc(100% - 88px));
-  background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 12px;
+  background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px;
   box-shadow: var(--shadow); overflow: hidden;
 }
 .emoji-picker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 3px 12px; }
-.emoji-picker-title { font-size: 13px; font-weight: 700; color: var(--text-strong); }
+.emoji-picker-title { font-size: 12px; font-weight: 700; color: var(--text-strong); letter-spacing: 0.01em; text-transform: uppercase; }
 .emoji-picker-close {
   width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; display: grid; place-items: center;
   background: transparent; color: var(--text-muted); font: inherit; font-size: 18px; line-height: 1; cursor: pointer;
@@ -521,7 +552,7 @@ blockquote { margin: 4px 0; padding: 0 0 0 10px; border-left: 3px solid var(--qu
 .emoji-search { flex: 1; min-width: 0; height: 28px; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 13px; }
 .emoji-search::placeholder { color: var(--text-faint); }
 .emoji-picker-list { flex: 1 1 auto; min-height: 86px; overflow-y: auto; padding: 0 8px 8px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
-.emoji-section-title { position: sticky; top: 0; z-index: 1; padding: 7px 4px 4px; background: var(--bg-elevated); color: var(--text-faint); font-size: 11px; font-weight: 700; letter-spacing: 0.025em; text-transform: uppercase; }
+.emoji-section-title { position: sticky; top: 0; z-index: 1; padding: 7px 4px 4px; background: var(--bg-panel); color: var(--text-faint); font-size: 11px; font-weight: 700; letter-spacing: 0.025em; text-transform: uppercase; }
 .emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); gap: 2px; }
 .emoji-choice { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; display: grid; place-items: center; background: transparent; color: var(--text); font-family: inherit; font-size: 21px; line-height: 1; cursor: pointer; }
 .emoji-choice:hover, .emoji-choice:focus-visible { background: var(--bg-hover); outline: none; }
@@ -535,9 +566,9 @@ blockquote { margin: 4px 0; padding: 0 0 0 10px; border-left: 3px solid var(--qu
   .title-center { padding: 0 4px; overflow: hidden; }
   .title-actions { gap: 0; }
   .title-actions .icon-btn { width: 28px; height: 28px; }
-  .messages { padding-left: 10px; padding-right: 6px; }
-  .message { gap: 10px; }
-  .composer-wrap { padding-left: 10px; padding-right: 10px; }
+  .message { padding-left: 12px; padding-right: 10px; gap: 14px; }
+  .message.has-reply { grid-template-columns: 40px minmax(0, 1fr); column-gap: 14px; }
+  .composer-wrap { padding-left: 12px; padding-right: 12px; }
   .embed-thumb { flex-basis: 52px; width: 52px; height: 52px; }
 }
 

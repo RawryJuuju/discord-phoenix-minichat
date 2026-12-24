@@ -1,6 +1,6 @@
 [package]
 name = "minichat-helper"
-version = "3.1.0"
+version = "3.2.0"
 description = "Lightweight hardened Rust helper for MiniChat pop-out windows in Discord Phoenix via Sunbird"
 authors = ["RawryJuuju"]
 license = "MIT"

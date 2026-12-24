@@ -2,9 +2,9 @@
 
 MiniChat gives Discord Phoenix more than one chat surface at a time. Click **MiniChat** in a channel or DM header and the conversation pops out into its own compact, always-on-top window. Keep several channels open, reply, react with Discord emojis, and zoom the display without resizing the native window.
 
-Built for **Discord Phoenix (Rust)** through **Sunbird**. As of **3.1.0**, the helper is a lightweight **Rust + Tauri 2** executable rendering through the system **Microsoft Edge WebView2**. It has **no tray icon** and its server lifecycle follows Discord: it starts with Discord and exits when Discord closes. Electron and Node.js are no longer part of the runtime.
+Built for **Discord Phoenix (Rust)** through **Sunbird**. As of **3.2.0**, the helper is a lightweight **Rust + Tauri 2** executable rendering through the system **Microsoft Edge WebView2**. It has **no tray icon** and its server lifecycle follows Discord: it starts with Discord and exits when Discord closes. Electron and Node.js are no longer part of the runtime.
 
-**Version 3.1.0** | **60 automated checks passing** | **MIT License** | **Author: RawryJuuju**
+**Version 3.2.0** | **62 automated checks passing** | **MIT License** | **Author: RawryJuuju**
 
 ## Features
 
@@ -15,7 +15,8 @@ Built for **Discord Phoenix (Rust)** through **Sunbird**. As of **3.1.0**, the h
   - Smile button opens a searchable **Discord emoji picker** with **1,914 standard Unicode emojis** bundled in a compact local catalog.
   - Loads the current server's cached custom emojis from Phoenix, including static and animated CDN images.
   - Recently used emojis appear first in the same window session; reaction chips remain clickable.
-- **Reply-to-you highlight.** When someone replies to one of your messages, that row gets Discord's default mention treatment: a warm amber tint, a 3 px amber rail on the left, an amber reply hook and an amber `@YourName` chip. It works in both Dark and Light themes. Replies to other people stay normal, even when you are also in the same channel.
+- **Discord-native chat UI.** The pop-out now follows the Discord desktop chat layout shown in the user's reference: compact full-bleed message rows, 40 px avatars with a 16 px gutter, Discord's stacked name/tag/timestamp line, role-colored usernames, dark primary-guild tag pills with a small guild emblem, 15 px chat type, softer scrollbars, tighter reply connectors, Discord-like composer and matching picker surfaces. Light theme uses the reference's soft lavender palette (`#dcdffb` background, `#19191d` text, `#cbd0f3` header), and Dark keeps Discord's `#313338` surfaces.
+- **Reply-to-you tint, the native way.** When someone replies to one of your messages, the whole row gets a subtle darker lavender background (`#dedaec`) in Light or a quiet amber tint in Dark. There is no heavy rail, no boxed boundary and no colored `@YourName` chip. The reply preview is the native curved connector, 20 px author avatar, role-colored `@name`, guild tag and one-line dark snippet. Replies to other people stay normal, even when you are also in the same channel.
 - **Display zoom, not window resize.** Title bar magnifier-minus and magnifier-plus scale only the WebView contents. Levels: 80%, 90%, 100%, 110%, 125%, 150%. The choice is persisted in preferences.
 - **Discord-attached, iconless lifecycle.** In 3.1.0 the tray icon and tray menu are gone. A tiny hidden supervisor waits for `Discord.exe`; while Discord runs it launches the real helper, and about two seconds after Discord exits the helper exits itself and WebView2 children close. The supervisor stays hidden with zero windows and relaunches the helper the next time Discord opens.
 - **Sunbird follows Discord too.** Sunbird's launcher starts the injected runtime inside Discord and exits; the runtime lives and dies with Discord. Its separate orange tray icon is disabled with Sunbird's own `tray_icon=false` setting in `launcher.conf`. The tested machine's Discord shortcuts and pinned taskbar shortcut now launch `sunbird.exe`, so opening Discord also loads Sunbird and MiniChat.
@@ -30,7 +31,7 @@ Startup shortcut: MiniChatHelper.exe --attach   (hidden, iconless supervisor)
        |
        | launches while Discord is alive; server exits about 2 s after Discord exits
        v
-MiniChatHelper.exe --serve   (Rust 3.1.0, Tauri 2 + WebView2, no tray)
+MiniChatHelper.exe --serve   (Rust 3.2.0, Tauri 2 + WebView2, no tray)
   - loopback bridge with strict Host/token checks, body limit and route allowlist
   - one native WebView2 window per channel, frameless + always on top
   - zoom, saved bounds, single-instance lock
@@ -46,6 +47,7 @@ helper/app/  bundled local HTML + CSS + JavaScript UI
 src/MiniChat.js  (Sunbird JavaScript plugin, required by Sunbird's plugin API)
   - MiniChat header button for the current channel
   - reads Discord messages using Sunbird's gateway + HTTP API
+  - resolves author role colors from Phoenix's cached guild roles and reads primary guild tags
   - pushes local bridge commands for send, reply, react, edit, delete, emoji lists
 ```
 
@@ -88,7 +90,7 @@ Output: `helper\target\release\minichat-helper.exe`. If your compiler emits the 
 
 ### 3. Install and start the helper
 
-Close any older MiniChatHelper first, then replace the old app folder (the previous Electron build was about 310 MiB; the Rust 3.1.0 install is about 3.65 MiB):
+Close any older MiniChatHelper first, then replace the old app folder (the previous Electron build was about 310 MiB; the Rust 3.2.0 install is about 3.65 MiB):
 
 ```powershell
 $appDir = Join-Path $env:LOCALAPPDATA 'MiniChatHelper\app'
@@ -172,13 +174,15 @@ Title bar from left to right:
 
 Hover a message for **Reply**, quick 😹, **Choose a Discord emoji**, **Edit message** and **Delete message** where allowed. In the picker, search names like `fire`, `joy_cat` or a server emoji name. Escape, the close button or clicking outside dismisses it. Zoom tooltips show the active percentage and the bottom status briefly announces `Display size 110%`-style changes; the six supported steps are 80, 90, 100, 110, 125 and 150 percent.
 
-When someone replies to your message, the whole reply row is tinted warm amber with a left amber rail and an amber `@YourName` chip, matching Discord's default mention highlight. A reply to another member keeps the ordinary purple/blue reply mention color. The renderer compares the reply target's `authorId` with the plugin-provided `selfId`; authored content is not used for that decision.
+When someone replies to your message, the whole reply row switches from the normal lavender background to the darker `mentioned` tint, exactly like the reference Discord theme. A reply to another member stays on the normal background. The renderer compares the reply target's `authorId` with the plugin-provided `selfId`; authored content is not used for that decision.
+
+Usernames use the highest colored role from the member's role list, resolved against Phoenix's local cached guild roles (with a REST roles fallback if the cache is unavailable). Members without a colored role use the default strong text color. Primary guild tags (`author.primary_guild.tag` when `identity_enabled` is true) appear as compact dark pills with a leaf emblem, both after the author name and in reply previews. Custom guild badge artwork is represented by the MiniChat leaf emblem rather than downloading Discord's decorated badge asset.
 
 Window drag uses Tauri's `data-tauri-drag-region` on the title bar. The renderer never resizes or repositions the window itself.
 
 ## Resource usage, measured on Windows x64
 
-Final installed Rust helper **3.1.0**, Electron **2.5.1** and Rust **3.0.0** for comparison. Memory numbers are approximate and vary with GPU drivers, updates, chat history and active voice/media.
+Final installed Rust helper **3.2.0**, earlier Rust **3.1.0** / **3.0.0** and Electron **2.5.1** for comparison. Memory numbers are approximate and vary with GPU drivers, updates, chat history and active voice/media.
 
 | Helper build | State | Processes | Working set | Private commit | Task Manager-style private WS | CPU |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -186,8 +190,11 @@ Final installed Rust helper **3.1.0**, Electron **2.5.1** and Rust **3.0.0** for
 | Electron 2.5.1 | one pop-out | 4 | 339.1 MB | 210.0 MB | 117.7 MB | 1.14% |
 | Rust 3.0.0 | idle tray helper | 1 | 13.4 MB | 2.5 MB | about 2.1 MB after close | 0.00% |
 | Rust 3.0.0 | one pop-out | 7 | 371.0 MB | 187.1 MB | 101.0 MB | 1.77% |
-| **Rust 3.1.0** | **idle supervisor + server, clean profile** | **2** | **19.9 MB** | **3.8 MB** | **2.7 MB** | **0.83% of one core** |
-| **Rust 3.1.0** | **one real pop-out, active channel load** | **8** | **381.2 MB** | **217.9 MB** | **85.8 MB** | 15.32% under load |
+| Rust 3.1.0 | idle supervisor + server, clean profile | 2 | 19.9 MB | 3.8 MB | 2.7 MB | 0.83% of one core |
+| Rust 3.1.0 | one real pop-out, active channel load | 8 | 381.2 MB | 217.9 MB | 85.8 MB | 15.32% under load |
+| **Rust 3.2.0** | **idle supervisor + server, clean profile after UI verification** | **2** | **19.2 MB** | **3.8 MB** | **1.6 MB** | **1.3% of one core** |
+
+Rust 3.2.0 does not add a renderer process or a new engine; it embeds a slightly larger HTML/CSS/JS bundle (+2.0 KB plugin, CSS/renderer changes) and resolves role colors and guild tags from existing local caches. One-pop-out memory remains in the same WebView2-dominated 371 to 381 MB working-set range measured on 3.1.0. Final Rust 3.2.0 idle breakdown: attach supervisor 8.1 MB WS / 1.5 MB private commit; server 11.1 MB / 2.3 MB; Task Manager private WS total 1.6 MB; CPU 1.3% of one core in the 12-second sample. CPU varies with background load and scheduler sampling; earlier 3.1.0 samples were 0.83% to 1.3%.
 
 Rust 3.1.0 idle breakdown: hidden attach supervisor 8.4 MB working set / 1.5 MB private commit / 1.0 MB Task Manager private WS; server child 11.5 MB / 2.3 MB / 1.7 MB. With one pop-out open the active-load sample was: attach supervisor 7.6 MB WS / 1.4 MB private; server 23.4 / 5.7; WebView2 browser 117.8 / 35.6; GPU 70.2 / 105.5; renderer 88.0 / 47.5; network utility 39.5 / 11.8; storage utility 17.6 / 7.0; crashpad 17.1 / 3.4. Task Manager-style private WS values for that sample: watcher 0.1, server 2.0, browser 20.0, GPU 25.8, renderer 30.9, network 4.8, storage 0.7, crashpad 1.5 = 85.8 MB.
 
@@ -195,16 +202,16 @@ Notes on these samples:
 
 - **Tray idle cost:** the visible helper is dramatically lighter than Electron (about 90% lower working set at 3.0.0). In 3.1.0 the tray icon is gone; two hidden processes cost about 19.9 MB working set and 2.7 MB Task Manager private WS together. The watcher adds a small fixed cost in exchange for auto-start/auto-exit with Discord.
 - **One open pop-out:** Task Manager-style memory was 85.8 to 101 MB across Rust samples, below Electron's 117.7 MB. Working set was higher (371 to 381 MB vs 339 MB) because WebView2 spreads shared pages across more processes. WebView2 is still a multi-process Chromium engine, so one open window is not tiny just because the helper is Rust.
-- **CPU:** the first 3.1.0 build polled process snapshots every 600 ms or 250 ms and sampled at roughly 4.03% of one core while idle. The final build checks every 1.5 seconds and sampled at **0.83% of one core** (watcher 0.417%, server 0.417%) over 15 seconds; that is about one tenth of one percent of total CPU on an 8-thread machine. It is nonzero because the supervisor watches for Discord starting and the server watches for Discord exiting. The one-window CPU sample was collected while Discord was actively playing audio and loading a live channel, so it is not comparable to the quiet 3.0.0 sample. WebView rendering dominates CPU while a pop-out is open.
-- **Disk:** installed helper **3.65 MiB** (3,827,362 bytes including license notices and loader) versus **309.7 MiB** for Electron 2.5.1, about **98.8% smaller**. Rust executable about 3.49 MiB; WebView2 loader 160,880 bytes. No bundled Chromium, locale packs, tray PNG or Node runtime.
-- **Runtime data:** after clearing the WebView2 cache, `%APPDATA%\MiniChatHelper` used about **10 KB** (log, preferences, saved bounds, including this verification history). Real pop-out runs generated between **10.8 and 36.6 MB** of WebView2 profile/cache under `WebView2\` depending on what loaded; the final 10.8 MB cache was cleared at the end of verification. It is not part of the installed footprint.
+- **CPU:** the first 3.1.0 build polled process snapshots every 600 ms or 250 ms and sampled at roughly 4.03% of one core while idle. The final build checks every 1.5 seconds and sampled between **0.83% and 1.3% of one core** across 12 to 15 second samples; that is roughly one tenth of one percent of total CPU on an 8-thread machine. It is nonzero because the supervisor watches for Discord starting and the server watches for Discord exiting. The one-window CPU sample was collected while Discord was actively playing audio and loading a live channel, so it is not comparable to the quiet 3.0.0 sample. WebView rendering dominates CPU while a pop-out is open.
+- **Disk:** installed helper **3.65 MiB** (3,828,386 bytes including license notices and loader) versus **309.7 MiB** for Electron 2.5.1, about **98.8% smaller**. Rust executable **3,663,360 bytes (3.49 MiB)**; WebView2 loader 160,880 bytes. No bundled Chromium, locale packs, tray PNG or Node runtime.
+- **Runtime data:** after clearing the WebView2 cache, `%APPDATA%\MiniChatHelper` used **13,245 bytes** (log, preferences, saved bounds, including verification history). Real pop-out runs generated between **10.8 and 55.3 MB** of WebView2 profile/cache under `WebView2\` depending on what loaded; the final 55.3 MB cache was cleared at the end of verification. It is not part of the installed footprint.
 - **Biggest gain:** idle RAM and disk size. Per-window memory is moderately lower; a pure native non-WebView GUI would be needed for a dramatic further per-window reduction.
 
 Measurements used `Win32_Process` for working set and private commit, and `Win32_PerfFormattedData_PerfProc_Process.WorkingSetPrivate` for Task Manager-style memory. WebView2 children were found by recursively following process parents from the installed Rust executable.
 
 ## Security and dependency checks
 
-The Rust helper is hardened for version 3.1.0:
+The Rust helper is hardened for version 3.2.0:
 
 - No Node.js, Electron or npm runtime dependencies. No bundled browser engine and no tray-icon feature. This removes the Electron preload/sandbox surface and the old tray menu entirely.
 - Loopback bridge binds `127.0.0.1` only. Constant-time token check. Host allowlist (`127.0.0.1:<port>` or `localhost:<port>`) blocks DNS rebinding. No CORS headers.
@@ -219,7 +226,7 @@ The Rust helper is hardened for version 3.1.0:
 - Discord detection is a read-only Toolhelp process-name snapshot (`Discord.exe`, `DiscordPTB.exe`, `DiscordCanary.exe`, `DiscordDevelopment.exe`), checked by the supervisor every 1.5 seconds and by server housekeeping every sixth 250 ms tick. The supervisor has no UI, no network listener and no registry writes.
 - WebView2 profile is stored under `%APPDATA%\MiniChatHelper\WebView2` for predictable cleanup.
 
-Supply-chain results for the final 3.1.0 source:
+Supply-chain results for the final 3.2.0 source:
 
 - `cargo fmt --manifest-path helper/Cargo.toml -- --check`: clean.
 - `cargo clippy --manifest-path helper/Cargo.toml --all-targets --locked -- -D warnings`: clean.
@@ -237,17 +244,17 @@ npm run check
 npm test
 ```
 
-- JavaScript/Node checks: **53 passing**.
-  - 34 plugin tests: manifest, settings, open/multiple windows, send, reply validation and reference payload, invalid input, helper unavailable/recovery, retry, typing, mention autocomplete, reactions, custom emoji lists, edit, delete, jump, refresh, trickle updates.
+- JavaScript/Node checks: **55 passing**.
+  - 35 plugin tests: manifest, settings, open/multiple windows, send, reply validation and reference payload, invalid input, helper unavailable/recovery, retry, typing, mention autocomplete, reactions, custom emoji lists, edit, delete, jump, refresh, trickle updates, and role color / primary guild tag / reply decoration enrichment.
   - 6 markdown/HTML sanitization tests, including link hardening.
-  - 13 helper contract tests: version/author, Tauri/CSP/capability least privilege, bundled-only scripts, frozen narrow bridge, Rust command authorization, removed debug routes, body/queue bounds, reply wiring, reply-to-you highlight logic, attachment supervisor and absence of tray, emoji picker/zoom preservation, compact catalog, English copy, safe HTML sinks and Rust unit-test coverage.
+  - 14 helper contract tests: version/author, Tauri/CSP/capability least privilege, bundled-only scripts, frozen narrow bridge, Rust command authorization, removed debug routes, body/queue bounds, reply wiring, native mentioned-tint logic, Discord-native palette/layout/role color/guild tag/reply connector coverage, attachment supervisor and absence of tray, emoji picker/zoom preservation, compact catalog, English copy, safe HTML sinks and Rust unit-test coverage.
 - Rust checks, from `helper/` or with `--manifest-path helper/Cargo.toml`:
   ```powershell
   cargo fmt -- --check
   cargo clippy --all-targets --locked -- -D warnings
   cargo test --locked
   ```
-  **7 Rust unit tests** cover channel/label validation, constant-time token match, zoom clamp/persistence, request/message/emoji/query validation, JSON body validation, Host allowlist and queue cap, and saved-bounds validation. Total: **60 checks**. Clippy and formatter must be installed for those two commands (`rustup component add clippy rustfmt`).
+  **7 Rust unit tests** cover channel/label validation, constant-time token match, zoom clamp/persistence, request/message/emoji/query validation, JSON body validation, Host allowlist and queue cap, and saved-bounds validation. Total: **62 checks**. Clippy and formatter must be installed for those two commands (`rustup component add clippy rustfmt`).
 
 GitHub Actions CI runs Node.js 22 and 24 checks plus a Windows MSVC Rust job for fmt, clippy, unit tests and optimized build.
 
@@ -262,6 +269,9 @@ GitHub Actions CI runs Node.js 22 and 24 checks plus a Windows MSVC Rust job for
 - No thread panel, voice call controls, general emoji management, GIF picker or full Discord embed component coverage.
 - Standard emoji picker has 1,914 base emojis; skin-tone variants are not expanded. Server custom emojis depend on Phoenix's cached `guild_emojis` row for the current guild.
 - The reply-to-you highlight is a local visual hint based on reply reference author IDs; it does not mark messages as read or change Discord's own mention settings.
+- Role colors need the message's `member.roles` list plus a guild roles map. Discord channel messages normally include partial `member.roles`; Phoenix's cached guild object supplies colors. If roles are unavailable (DM, missing cache, failed REST fallback), usernames fall back safely to default text. Gradients and role-specific badge artwork are not reproduced.
+- Primary guild tags use the tag text and a stylized MiniChat leaf emblem. Discord's actual custom guild badge images, profile effect badges, avatar decorations, server boost badges and display-name gradients are not downloaded or replicated.
+- The reference's custom lavender theme is built into Light. Other Discord client themes are not sampled dynamically; Dark remains the Discord default dark palette with a subtle amber mentioned-row tint.
 
 ## Repository layout
 
@@ -289,6 +299,7 @@ GitHub Actions CI runs Node.js 22 and 24 checks plus a Windows MSVC Rust job for
 
 ## Version history
 
+- **3.2.0**: Discord-native UI overhaul. Soft lavender Light theme and native mention-row tint replace the amber rail/chip; full-bleed compact rows, 40 px avatars, 15 px typography, curved reply connector, role-colored usernames from cached guild roles, primary guild tag pills and emblem, cohesive header/composer/picker. Plugin enriches author/reply colors and server tags; renderer highlights reply-to-you with the native mentioned tint. 62 automated checks.
 - **3.1.0**: Iconless MiniChat (`tray-icon` feature and tray asset removed). Hidden `--attach` supervisor starts the helper when Discord opens and the server exits when Discord closes. Sunbird tray icon disabled through `launcher.conf tray_icon=false`; Discord shortcuts retargeted to Sunbird. Replies to your own messages get Discord-style amber mention highlight, including `replyTo.authorId` plumbing. 60 automated checks.
 - **3.0.0**: Rust + Tauri 2 + WebView2 helper replaces Electron. Local bridge, window ownership, queue/body limits, CSP/capabilities and navigation restrictions implemented in Rust. Old debug eval routes removed. Installed footprint down from ~310 MiB to ~3.8 MiB; idle helper RAM down from 133 MB working set to 13.4 MB. UI and features preserved from 2.5.x.
 - **2.5.1**: English-only cleanup release, author RawryJuuju, dead CSS/icon removed, locale pruning, resource measurements. Last Electron release.
