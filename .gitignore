@@ -1,8 +1,7 @@
-# dependencies and build output
-node_modules/
-companion/node_modules/
-companion/dist/
-*.asar
+# Rust build output and generated Tauri schemas
+helper/target/
+helper/gen/
+target/
 
 # local runtime data and logs
 *.log
@@ -11,8 +10,11 @@ companion/dist/
 preferences.json
 windows.json
 
-# private local verification material and legacy prototype
+# local verification material and legacy prototypes
 screenshots/
 evidence/
 PLAN.md
 legacy-v1.0.0/
+
+# Node tooling caches (tests use Node built-ins only)
+node_modules/

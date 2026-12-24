@@ -2,8 +2,8 @@
 
 // Node-only test harness. Runs the real MiniChat.js source against:
 //  - a mocked phoenix.* host (settings, gateway, discord, toast, icons)
-//  - a mocked in-memory MiniChat Helper HTTP bridge (same endpoints/shapes as companion/main.js)
-// No Electron window or real network is involved here.
+//  - a mocked in-memory MiniChat Helper HTTP bridge (same endpoints/shapes as helper/src/main.rs)
+// No WebView window or real network is involved here.
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -379,7 +379,7 @@ function createHost(options = {}) {
     if (headers["X-MiniChat-Token"] !== HELPER_TOKEN) return helperReply(403, { ok: false, error: "forbidden" });
     const p = requestUrl.pathname;
     if (method === "GET" && p === "/health") {
-      return helperReply(200, { ok: true, app: "minichat-helper", version: "2.5.1", pid: 1234, windows: Array.from(helper.windows) });
+      return helperReply(200, { ok: true, app: "minichat-helper", version: "3.0.0", pid: 1234, windows: Array.from(helper.windows) });
     }
     if (method === "GET" && p === "/windows") {
       return helperReply(200, { ok: true, channels: Array.from(helper.windows) });

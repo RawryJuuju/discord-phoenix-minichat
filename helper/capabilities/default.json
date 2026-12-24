@@ -1,0 +1,10 @@
+{
+  "identifier": "default",
+  "description": "Minimal WebView permissions for MiniChat pop-out windows: listen to helper events and drag the custom title bar. Renderer commands are restricted to the owning channel by Rust.",
+  "windows": ["minichat-*"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging"
+  ]
+}

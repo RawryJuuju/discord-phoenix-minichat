@@ -1,66 +1,69 @@
 # MiniChat for Discord Phoenix
 
-MiniChat gives Discord Phoenix more than one chat surface at a time. Click **MiniChat** in a channel or DM header and the conversation pops out into its own compact, always-on-top window. Open several channels side by side, reply, react with Discord emojis, and zoom the content without resizing the window.
+MiniChat gives Discord Phoenix more than one chat surface at a time. Click **MiniChat** in a channel or DM header and the conversation pops out into its own compact, always-on-top window. Keep several channels open, reply, react with Discord emojis, and zoom the display without resizing the native window.
 
-Built for **Discord Phoenix (Rust)** running through **Sunbird**, with a tiny local Electron helper. Tested on Windows x64 with Sunbird 0.8.7 (prerelease).
+Built for **Discord Phoenix (Rust)** through **Sunbird**. As of **3.0.0**, the helper is a lightweight **Rust + Tauri 2** executable rendering through the system **Microsoft Edge WebView2**. Electron and Node.js are no longer part of the runtime.
 
-**Version 2.5.1** | **54 automated tests passing** | [MIT License](LICENSE) | Author: RawryJuuju
+**Version 3.0.0** | **58 automated checks passing** | **MIT License** | **Author: RawryJuuju**
 
 ## Features
 
-- **Always-on-top pop-outs.** One independent window per channel or DM. Multiple windows can stay open together.
-- **Send and edit messages.** Inline send composer with Enter to send and Shift+Enter for a new line, edit your own messages inline, and delete with confirmation.
-- **Real replies.** Hover a message and choose Reply. The reply banner shows the author and snippet. Sent replies use Discord's `message_reference`, and incoming replies render with the reply preview above the message header, like Discord.
+- **Always-on-top pop-outs.** One independent window per channel or DM, with multiple windows supported at once.
+- **The same chat features as 2.5.1.** Send and edit messages inline, delete with confirmation, reply with Discord `message_reference`, see reply previews above the heading, mention autocomplete, typing indicators, markdown, attachments and embeds.
 - **Discord emoji reactions.**
-  - Hover toolbar has the quick 😹 reaction for one-click toggling.
-  - The smile button opens a **Discord emoji picker** with a search box.
-  - Includes 1,914 standard Unicode emojis grouped into Discord-style categories.
-  - Loads the current server's custom emojis (static and animated) from Discord's Phoenix cache, including a matching image for each emoji.
-  - Recently used emojis stay at the top for the current window session.
-  - Existing reaction chips are clickable to add or remove your own reaction.
-- **Display zoom buttons.** Title bar magnifier-minus and magnifier-plus buttons scale the web contents only: text, avatars, controls and composer. The OS window position and size do not change. Levels: 80%, 90%, 100%, 110%, 125%, 150%. The level is remembered across pop-outs and helper restarts.
-- **English interface.** All visible UI strings, tooltips, statuses, error messages, tray labels and documentation are in English.
-- **Theme and settings.** Choose Light or Dark window theme, message history count 20 to 100, and whether pop-outs stay always on top. Defaults: 50 messages, always on top, Light.
-- **Markdown and media.** Bold, italic, strikethrough, underline, inline code, code blocks, spoilers, block quotes, links, custom emoji in messages, attachments and embeds get compact native-styled rendering.
-- **Mentions and typing.** Mention autocomplete for server members, and live typing indicators from other users.
-- **Reliable helper lifecycle.** Reconnects after a helper restart or Discord reload while a pop-out is open. Window bounds are restored per channel. The helper exits cleanly from its tray menu, and pop-outs close when Discord or the plugin disappears.
+  - Quick one-click 😹 reaction on the hover toolbar.
+  - Smile button opens a searchable **Discord emoji picker** with **1,914 standard Unicode emojis** bundled in a compact local catalog.
+  - Loads the current server's cached custom emojis from Phoenix, including static and animated CDN images.
+  - Recently used emojis appear first in the same window session; reaction chips remain clickable.
+- **Display zoom, not window resize.** Title bar magnifier-minus and magnifier-plus scale only the WebView contents. Levels: 80%, 90%, 100%, 110%, 125%, 150%. The choice is persisted in preferences.
+- **Light and Dark theme, configurable history count, always-on-top toggle** through Sunbird plugin settings.
+- **Rust-owned window and data plumbing.** Loopback bridge, renderer commands, window bounds, zoom, tray icon and quit action all live in one native executable.
+- **English interface and documentation.**
+
+The interface was live-verified in 2.5.0 and preserved for 3.0.0. The 3.0.0 Rust build was verified with a synthetic state and the real Discord channel header, including rendered messages, send-result events, emoji picker results, quick reactions, standard 🔥 selection, custom emoji rendering, display zoom, user close and plugin close.
 
 ## Architecture
 
 ```text
-Discord Phoenix + Sunbird
-  MiniChat.js (plugin)
-    - header button per current channel
-    - reads messages through Discord HTTP and gateway events
-    - renderer commands via a localhost bridge
+Discord Phoenix (Rust host) + Sunbird plugin loader
+  src/MiniChat.js  (JavaScript plugin, required by Sunbird's plugin API)
+    - MiniChat header button for the current channel
+    - reads Discord messages using Sunbird's gateway + HTTP API
+    - pushes local bridge commands for send, reply, react, edit, delete, emoji lists
           |
-          | HTTP on 127.0.0.1:37821, X-MiniChat-Token header
+          | HTTP on 127.0.0.1:37821 only, X-MiniChat-Token header
           v
-  MiniChatHelper.exe (Electron)
-    - frameless always-on-top BrowserWindow per channel
-    - preload contextBridge with channel-scoped IPC
-    - renderer in companion/app/ (HTML, CSS, DOM JavaScript)
-    - Discord CDN custom emoji images fetched directly in the renderer
+  MiniChatHelper.exe  (Rust 3.0.0, Tauri 2 + WebView2)
+    - loopback bridge with strict Host/token checks, body limit and route allowlist
+    - one native WebView2 window per channel, frameless + always on top
+    - tray icon, Quit, zoom, saved bounds, single-instance lock
+    - minimal capability set: event listen/unlisten + title bar dragging
+          |
+          | Tauri commands (window label gives the channel identity) / events
+          v
+  helper/app/  bundled local HTML + CSS + JavaScript UI
+    - renderer.js, markdown.js, discord-emojis.js, style.css
+    - tauri-bridge.js exposes only the narrow frozen window.minichat API
 ```
 
-- `src/MiniChat.js`: Sunbird plugin. Requires permissions `gateway discord http` and Sunbird `>= 2026.12.21.2130-8e0c24c29`. It also reads Phoenix's local SQLite cache for member autocomplete and server emoji lists through `phoenix.stores.sql`.
-- `companion/`: Electron helper source. `main.js` owns windows, IPC, HTTP bridge, zoom and persisted preferences. `preload.js` exposes a narrow context-isolated API. `app/` contains the renderer and bundled standard emoji catalog.
-- `tests/`: Node test suites with a mock Sunbird host and helper transport. No live Discord credentials or network needed.
+Key points:
 
-MiniChat does not ask for or store Discord credentials. The helper token is a local loopback handshake value, not a Discord credential. The helper binds to loopback only, and its debug endpoints are disabled unless `MINICHAT_HELPER_DEBUG=1` is set before launch. MiniChat contains no analytics or telemetry. Standard emoji data is bundled locally; server custom emoji images are loaded from Discord's CDN.
+- The plugin stays JavaScript because Sunbird's installed plugin API is JavaScript. Replacing the helper with Rust does not change that boundary.
+- The Rust helper is a single native process at rest. WebView2 processes start only when a pop-out opens and exit after the last one closes; the tray helper stays alive.
+- The helper contains **no Node.js, no Electron, no Chromium binary, no npm runtime dependencies**.
+- The Rust HTTP bridge never calls Discord. Only the plugin talks to Discord. The helper reads no Discord tokens.
 
 ## Requirements
 
 - Windows 10 or 11, x64.
-- Discord Phoenix with Sunbird plugin loader. Developed and verified against Sunbird 0.8.7 and loader `2026.12.23.1730-8c0f8bf4c-pre.1798047049`.
-- Node.js and npm for tests and building the helper (developed with Node 24, Electron 45.8.2, Electron Packager 20.3.1).
-- The plugin and helper must be the same MiniChat version (currently 2.5.1).
+- Microsoft Edge WebView2 Evergreen Runtime. Verified with WebView2 `159.0.4402.78`, already installed on the test machine. Tauri uses the shared system runtime, not a bundled browser.
+- Discord Phoenix through Sunbird. Verified with Sunbird 0.8.7 prerelease.
+- Node.js 22 or newer only to run JavaScript tests. There are no npm runtime packages.
+- Rust stable and a Windows C compiler to build the helper. Local build verified with `rustc 1.100.1`; CI builds with stable Rust on Windows.
 
-## Build and install from source
+## Install from source
 
 ### 1. Install the plugin
-
-Copy `src/MiniChat.js` into the Sunbird plugins folder used by your Discord Phoenix install:
 
 ```powershell
 $plugins = Join-Path $env:LOCALAPPDATA 'Discord\phoenix\sunbird\plugins'
@@ -68,170 +71,184 @@ New-Item -ItemType Directory -Force -Path $plugins | Out-Null
 Copy-Item .\src\MiniChat.js (Join-Path $plugins 'MiniChat.js') -Force
 ```
 
-Adjust the path if your Sunbird install stores plugins elsewhere. Launch Discord through Sunbird, not through the Discord executable directly.
+Adjust the path if your Sunbird install stores plugins elsewhere. Launch Discord through Sunbird, not through Discord.exe directly.
 
-### 2. Build and install the helper
+### 2. Build the Rust helper
 
 ```powershell
-Set-Location .\companion
-npm ci
-npm run package
+Set-Location .\helper
+cargo build --release --locked
 ```
 
-The unpacked app is written to `companion\dist\MiniChatHelper-win32-x64`. The packaging step runs `scripts/prune-dist.cjs`, which removes the Electron locale packs other than `en-US.pak` because the interface is English only. Install it in your user profile and start it:
+Output: `helper\target\release\minichat-helper.exe`. If your compiler emits the file directly, rename or copy it to `MiniChatHelper.exe` when installing. On Windows GNU toolchains the binary links dynamically to Microsoft's WebView2 loader, so copy the x64 `WebView2Loader.dll` shipped in the pinned `webview2-com-sys` crate beside it. The reference install uses four files totaling about 3.85 MiB.
+
+### 3. Install and start the helper
+
+Close any older Electron MiniChatHelper first, then replace the old app folder (the previous Electron build was about 310 MiB; the Rust install is about 3.85 MiB):
 
 ```powershell
 $appDir = Join-Path $env:LOCALAPPDATA 'MiniChatHelper\app'
 New-Item -ItemType Directory -Force -Path $appDir | Out-Null
-Copy-Item .\dist\MiniChatHelper-win32-x64\* $appDir -Recurse -Force
+Copy-Item .\helper\target\release\minichat-helper.exe (Join-Path $appDir 'MiniChatHelper.exe') -Force
+Copy-Item .\LICENSE, .\THIRD_PARTY_NOTICES.md $appDir -Force
+
+# WebView2 loader for a GNU-built executable:
+$loader = Get-ChildItem "$env:USERPROFILE\.cargo\registry\src" -Recurse -Filter 'WebView2Loader.dll' |
+  Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+Copy-Item $loader.FullName (Join-Path $appDir 'WebView2Loader.dll') -Force
+
 Start-Process (Join-Path $appDir 'MiniChatHelper.exe')
 ```
 
-To start the helper automatically with Windows, create a shortcut to `MiniChatHelper.exe` in `shell:startup`. The helper places a tray icon with **Quit**; closing a pop-out does not stop the helper.
+Start Menu and Startup shortcuts named **MiniChat Helper** continue to work because the installed executable path is unchanged. To start automatically with Windows, create a shortcut to `MiniChatHelper.exe` in `shell:startup`. The helper has a tray menu with **Quit**. Closing the last pop-out leaves the helper running in the tray.
 
-For helper development you can run it directly from the repo without packaging:
+### 4. Open a pop-out
 
-```powershell
-Set-Location .\companion
-npm ci
-npm start
-```
-
-### 3. Open a pop-out
-
-Open a Discord channel or DM through Sunbird, then click the **MiniChat** button in its header. Clicking it again while the pop-out is open focuses that window.
+Open a Discord channel or DM through Sunbird, then click **MiniChat** in its header. Clicking it again while the pop-out exists focuses the existing window.
 
 ## Using the pop-out
 
-Title bar buttons from left to right:
+Title bar from left to right:
 
-1. **Open in Discord and close pop-out**: jump to the real Discord channel, then close the helper window.
-2. **Reload messages**.
-3. **Zoom out**: shrink display content one level.
-4. **Zoom in**: enlarge display content one level.
-5. **Minimize**.
-6. **Close pop-out**.
+1. **Open in Discord and close pop-out**
+2. **Reload messages**
+3. **Zoom out**
+4. **Zoom in**
+5. **Minimize window**
+6. **Close pop-out**
 
-Hover a message for actions:
+Hover a message for **Reply**, quick 😹, **Choose a Discord emoji**, **Edit message** and **Delete message** where allowed. In the picker, search names like `fire`, `joy_cat` or a server emoji name. Escape, the close button or clicking outside dismisses it. Zoom tooltips show the active percentage and the bottom status briefly announces `Display size 110%`-style changes; the six supported steps are 80, 90, 100, 110, 125 and 150 percent.
 
-- **Reply**: attaches a reply preview banner above the composer; cancel with the banner's close button or Escape.
-- **Quick reaction 😹**: toggle `:joy_cat:`.
-- **Choose a Discord emoji**: opens the searchable picker. Search with a name such as `fire`, `joy_cat` or a server emoji name. Pick a standard emoji or a custom server emoji. Recently used emojis appear first next time. Escape, the picker close button, or clicking outside closes it.
-- **Edit message** and **Delete message** appear for your own messages.
+Window drag uses Tauri's `data-tauri-drag-region` on the title bar. The renderer never resizes or repositions the window itself.
 
-Zoom is display-only. At 110% the CSS viewport shrinks from 500 to about 455 CSS pixels while the native window stays 500 by 450 physical pixels. The buttons disable at the minimum and maximum levels. The current percentage appears in the button tooltip and briefly in the bottom status line after a change. Zoom level is saved in `%APPDATA%\MiniChatHelper\preferences.json`; per-channel window bounds live in `windows.json`.
+## Resource usage, measured on Windows x64
 
-## Plugin settings
+Final installed Rust helper **3.0.0**, Electron **2.5.1** for comparison. Both samples used the same regular text channel with a 50-message window, after settling, CPU over 15 seconds. Memory numbers are approximate and vary with GPU drivers, updates and chat activity.
 
-Open Discord's Sunbird plugin settings for MiniChat.
+| Helper | State | Processes | Working set | Private commit | Task Manager-style memory | CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Electron 2.5.1 | idle, no pop-outs | 3 | 133.0 MB | 64.3 MB | not sampled | 0.10% |
+| Electron 2.5.1 | one pop-out | 4 | 339.1 MB | 210.0 MB | 117.7 MB | 1.14% |
+| **Rust 3.0.0** | **idle, no pop-outs** | **1** | **13.4 MB** | **2.5 MB** | about **2 MB** after closing | 0.00% |
+| **Rust 3.0.0** | **one pop-out** | **7 including WebView2** | **371.0 MB** | **187.1 MB** | **101.0 MB** | 1.77% |
 
-| Setting | Values | Default |
-| --- | --- | --- |
-| Message count | 20 to 100, step 10 | 50 |
-| Always on top | On or Off | On |
-| MiniChat window theme | Light or Dark | Light |
+Rust one-window breakdown:
 
-## Helper files and environment
+| Process (owned by helper) | Working set | Private commit | Task Manager-style private WS |
+| --- | ---: | ---: | ---: |
+| Rust main `MiniChatHelper.exe` | 25.1 MB (13.4 idle) | 5.6 MB (2.5 idle) | 3.6 MB (2.1 after close) |
+| WebView2 browser process | 106.6 MB | 30.4 MB | 23.2 MB |
+| WebView2 GPU process | 79.4 MB | 86.6 MB | 32.3 MB |
+| WebView2 renderer | 81.1 MB | 42.5 MB | 30.4 MB |
+| WebView2 network utility | 41.4 MB | 11.6 MB | 6.9 MB |
+| WebView2 storage utility | 19.3 MB | 7.0 MB | 2.7 MB |
+| WebView2 crashpad handler | 18.1 MB | 3.4 MB | 2.0 MB |
+| **Total** | **371.0 MB** | **187.1 MB** | **101.0 MB** |
 
-| Item | Location |
-| --- | --- |
-| Helper runtime data | `%APPDATA%\MiniChatHelper` (override with `MINICHAT_HELPER_DATA`) |
-| Window bounds per channel | `%APPDATA%\MiniChatHelper\windows.json` |
-| Display zoom preference | `%APPDATA%\MiniChatHelper\preferences.json` |
-| Helper log | `%APPDATA%\MiniChatHelper\helper.log` |
-| Helper HTTP endpoint | `http://127.0.0.1:37821` |
-| Auth header | `X-MiniChat-Token` (local loopback handshake only) |
+What changed:
 
-Debug-only environment variables for local diagnostics: `MINICHAT_HELPER_DEBUG=1` enables localhost debug endpoints and `MINICHAT_HELPER_STDIO=1` mirrors logs to stdout. Never enable debug mode on a shared or untrusted machine. Production builds run without them; debug paths return HTTP 404.
+- **Tray idle cost:** from 3 processes and 133 MB working set to **1 process and 13.4 MB**, about 90% less working set and 96% less private commit. After a window closes, WebView2 children exit; the helper retained 23.9 MB working set (Task Manager private WS about 2.1 MB) in the observed sample until the OS trims it.
+- **One open pop-out:** Task Manager-style memory dropped from **117.7 MB to 101.0 MB**, roughly 14% less; private commit dropped from 210.0 MB to 187.1 MB. Total working set is **higher** (371 vs 339 MB) because WebView2 spreads shared pages across more processes. CPU in the idle sample was slightly higher and varies by run. WebView2 is still a multi-process Chromium engine, so one open window is not tiny just because the helper is Rust.
+- **Disk:** installed helper **3.85 MiB** (4,031,650 bytes including license notices and loader) versus **309.7 MiB** for Electron 2.5.1, about **98.8% smaller**. Native executable 3,866,624 bytes; WebView2 loader 160,880 bytes. No bundled Chromium, locale packs or Node runtime.
+- **Runtime data:** fresh start used about **1.1 KB** under `%APPDATA%\MiniChatHelper` (log and settings). One open channel generated about **10.9 MB** of WebView2 profile/cache under that folder; this is not part of the installed footprint and can be cleared when the helper is stopped.
+- **Biggest gain:** tray idle RAM and disk size. Per-window RAM improved moderately; a pure native non-WebView GUI would be needed for a dramatic further per-window reduction, at the cost of rebuilding the entire HTML renderer.
+
+Measurements used `Win32_Process` for working set and private commit, and `Win32_PerfFormattedData_PerfProc_Process.WorkingSetPrivate` for Task Manager-style memory. WebView2 children were found by recursively following process parents from the installed Rust executable.
+
+## Security and dependency checks
+
+The Rust helper is hardened for version 3.0.0:
+
+- No Node.js, Electron or npm runtime dependencies. No bundled browser engine. This removes the Electron preload/sandbox surface entirely.
+- Loopback bridge binds `127.0.0.1` only. Constant-time token check. Host allowlist (`127.0.0.1:<port>` or `localhost:<port>`) blocks DNS rebinding. No CORS headers.
+- Route allowlist only. The old Electron `/debug/eval`, `/debug/screenshot`, `/debug/mouse`, `/debug/topmost`, `/debug/state` and `/debug/bounds` routes are **removed**. There is no JavaScript eval or screenshot bridge.
+- JSON object bodies limited to 4 MiB; renderer command queue capped at 512; text, request ID, message ID, emoji and autocomplete query lengths validated in Rust.
+- Every renderer command derives its channel from Tauri's window label. The renderer cannot pass a channel ID or act on another pop-out.
+- Tauri capability grants only `core:event:allow-listen`, `core:event:allow-unlisten` and `core:window:allow-start-dragging` to `minichat-*` windows. No shell, filesystem, HTTP, dialog or process permissions.
+- CSP: `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src https: http: data:; media-src https: http:; connect-src ipc: http://ipc.localhost; font-src 'self'`. No `unsafe-eval`, no wildcard script, no remote script. Tauri devtools, extensions and zoom hotkeys are off.
+- Navigation is restricted to bundled `http://tauri.localhost`; new windows and downloads are denied. External HTTP(S) links open with `ShellExecuteW` only after URL validation.
+- Markdown output escapes first; message/embed HTML receives only sanitized renderer output; links carry `rel="noopener noreferrer"` and clicks are intercepted.
+- WebView2 profile is stored under `%APPDATA%\MiniChatHelper\WebView2` for predictable cleanup.
+
+Supply-chain results for the final 3.0.0 source:
+
+- `cargo fmt --manifest-path helper/Cargo.toml -- --check`: clean.
+- `cargo clippy --manifest-path helper/Cargo.toml --all-targets --locked -- -D warnings`: clean.
+- `cargo audit --file helper/Cargo.lock`: **0 vulnerabilities**. Three `unmaintained` warnings were reported for `zbus_names 4.3.5`, `zvariant 5.15.1` and `zvariant_derive 5.15.1` (RustSec 2026-0370/0371/0372). `cargo tree --target x86_64-pc-windows-gnu -i <crate>` says these crates are not in the Windows dependency graph; they come through Unix/Linux desktop dependencies in Tauri's lockfile. No Windows build or runtime code uses them. The 423-package lockfile, including these non-Windows transitive entries, is still scanned by cargo-audit.
+- No Windows-targeted vulnerability advisory was reported. This is a point-in-time audit, not a guarantee of zero future vulnerabilities. Keep WebView2 and Rust dependencies updated.
+
+Details and reporting guidance: [SECURITY.md](SECURITY.md). Third-party licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Tests
 
-From the repository root, with Node.js installed:
+From the repository root, with Node.js installed for the contract tests:
 
 ```powershell
 npm run check
 npm test
 ```
 
-- `npm test`: **54 tests passing** in Node's built-in test runner. Tests need only Node.js; companion dependencies are not required.
-  - 34 plugin tests: manifest and settings, open and multiple windows, message send, replies and reply validation, invalid input, helper unavailable and recovery, retry after Discord is not ready, typing, mention autocomplete, reactions including custom server emoji, edit, delete, jump, refresh and trickle updates.
-  - 6 markdown and HTML sanitization tests.
-  - 14 helper contract tests: preload API and channel isolation, close and restart handling, always-on-top, reply layout, single quick reaction, display zoom buttons and persistence, Discord emoji picker wiring, bundled catalog size, English UI copy, author metadata, and packaging locale pruning.
-- `npm run check`: syntax check for the plugin, main process, preload, renderer, markdown renderer, bundled emoji catalog and packaging prune script.
-- CI runs the same checks on Windows with Node.js 22 and 24; no secrets or live Discord credentials are needed.
-- The test harness uses a fake Phoenix host, in-memory helper bridge, fake Discord HTTP responses, fake guild emojis and fake members. It does not touch your Discord account.
+- JavaScript/Node checks: **51 passing**.
+  - 34 plugin tests: manifest, settings, open/multiple windows, send, reply validation and reference payload, invalid input, helper unavailable/recovery, retry, typing, mention autocomplete, reactions, custom emoji lists, edit, delete, jump, refresh, trickle updates.
+  - 6 markdown/HTML sanitization tests, including link hardening.
+  - 11 helper contract tests: version/author, Tauri/CSP/capability least privilege, bundled-only scripts, frozen narrow bridge, Rust command authorization, removed debug routes, body/queue bounds, reply wiring, emoji picker/zoom preservation, compact catalog, English copy, safe HTML sinks and Rust unit-test coverage.
+- Rust checks, from `helper/` or with `--manifest-path helper/Cargo.toml`:
+  ```powershell
+  cargo fmt -- --check
+  cargo clippy --all-targets --locked -- -D warnings
+  cargo test --locked
+  ```
+  **7 Rust unit tests** cover channel/label validation, constant-time token match, zoom clamp/persistence, request/message/emoji/query validation, JSON body validation, Host allowlist and queue cap, and saved-bounds validation. Total: **58 checks**. Clippy and formatter must be installed for those two commands (`rustup component add clippy rustfmt`).
 
-Live verification for 2.5.0 was done on Windows in a test server: opened a pop-out from the channel header, sent a temporary message, opened the picker, saw both standard categories and the server's custom emoji, selected standard 🔥 and custom `:1_:` reactions, saw both appear with `me=true`, captured the picker, removed both reactions through the reaction chips, then deleted the temporary message. The helper restarted normally afterward and reported zero open windows. Zoom was also verified live: changing 100% to 110% moved `devicePixelRatio` from 1 to 1.1 and CSS width from 390 to 355 while the OS bounds stayed 390 x 583. See [EVIDENCE.md](EVIDENCE.md) for the detailed verification record.
-
-Version 2.5.1 is a cleanup release. The packaged helper was launched normally after rebuilding, opened one pop-out through the Discord header, returned resource data, closed the pop-out cleanly and finished with zero open windows. The full emoji and reply flows were not repeated live in 2.5.1 because their code paths were unchanged and covered by the 54 automated tests; the detailed live picker pass below belongs to 2.5.0. Automated checks and source-only tests passed after removing local build output and dev dependencies.
-
-## Resource usage
-
-Measured on 24 December 2026 with the installed packaged helper 2.5.1 on Windows x64, Electron 45.8.2, with Discord open in a regular text channel using the default 50-message window. Values are approximate and fluctuate with GPU drivers, open media and chat activity. Memory was sampled after a settle period, CPU over a 15-second idle window.
-
-| State | Processes | Working set | Private commit | CPU |
-| --- | ---: | ---: | ---: | ---: |
-| Helper idle, no pop-outs | 3 | 133.0 MB | 64.3 MB | 0.10% of one core |
-| One pop-out open | 4 | 339.1 MB | 210.0 MB | 1.14% of one core |
-
-For the one-window state, Windows Task Manager's Memory-style private working set totaled **117.7 MB**. That is usually the number users compare against in Task Manager. The larger 339.1 MB figure is total working set including shared pages; 210.0 MB is private committed memory. Some shared pages can appear in more than one process row.
-
-One-window breakdown:
-
-| Process | Working set | Private commit |
-| --- | ---: | ---: |
-| Main helper | 95.8 MB | 33.1 MB |
-| GPU process | 97.4 MB | 114.9 MB |
-| Renderer, the chat window | 108.9 MB | 49.9 MB |
-| Utility / network process | 37.0 MB | 12.1 MB |
-
-An open pop-out therefore costs roughly **118 MB in Task Manager terms**, or about **206 MB more total working set than an idle helper** in this sample. Most of the cost is Electron's multi-process runtime rather than MiniChat's own code. Every additional pop-out adds another renderer process; a second window was not measured.
-
-Disk footprint after cleanup: installed helper about **309.7 MiB** (324.7 MB, down from 375.3 MB before locale pruning), plugin about **54 KiB**, and fresh helper runtime data about **1.4 MB**. The main 239 MB executable is the Electron runtime. The packaged locale pruning saves about 48.3 MB and does not affect the English interface.
+GitHub Actions CI runs Node.js 22 and 24 contract checks plus a Rust job for fmt, clippy, unit tests and optimized build. Current status is on the repository Actions tab.
 
 ## Known limitations
 
-- **No file uploads yet.** MiniChat cannot send attachments, drag-and-drop files, paste images, or record voice notes. The installed Sunbird JavaScript plugin API does not expose raw binary request/response bodies needed for multipart Discord uploads. Related upstream reports: Sunbird issue #725 and #967. Text, embeds, reactions and message management work.
-- Sunbird's plugin API is prerelease and may change. `@min-sunbird` and permissions in the plugin header document the tested API surface.
-- No thread panel, voice call controls, full emoji management, GIF picker or complete Discord component renderer. Messages render a compact subset of markdown and embeds.
-- Reply live tests targeted the tester's own message; replies to other accounts use the same `message_reference` payload.
-- Not verified live on macOS or Linux. The packaged helper target is Windows x64.
-- Standard Unicode emoji list is bundled from emoji-data (1,914 base emojis). Skin tone variants are not expanded in the grid; Discord accepts the base emoji plus standard variation selectors if sent through the API. The picker shows custom emojis cached by Phoenix for the current server; if the cache has no row for that server, only standard emojis appear.
-- Theme Dark and some appearance details are covered by contract tests; the latest full live pass was on the Light theme.
+- **File uploads, drag-and-drop, pasted images and voice notes remain unsupported.** The installed Sunbird JavaScript plugin API lacks the raw binary request/response body needed for multipart Discord uploads (upstream issues #725 and #967). This is independent of helper language.
+- Windows x64 only. The helper uses Windows WebView2 and `ShellExecuteW`; macOS/Linux require a different renderer integration and are not supported.
+- One open pop-out still uses roughly 101 MB Task Manager memory because WebView2's multi-process engine dominates. Only the tray helper and installed disk footprint become dramatically lighter.
+- No pure native UI replacement: HTML/CSS/JS UI is retained inside WebView2 for feature parity. A native egui/Slint port would be a separate project.
+- No thread panel, voice call controls, general emoji management, GIF picker or full Discord embed component coverage.
+- Standard emoji picker has 1,914 base emojis; skin-tone variants are not expanded. Server custom emojis depend on Phoenix's cached `guild_emojis` row for the current guild.
+- Dark theme and some settings appearance paths are covered by contract/plugin tests; the latest full live picker pass used Light theme.
 
 ## Repository layout
 
 ```text
 .
-├─ src/MiniChat.js             Sunbird plugin
-├─ scripts/prune-dist.cjs      Removes non-English Electron locale packs from packaged output
-├─ companion/
-│  ├─ main.js                  Electron main process, bridge, zoom, persistence
-│  ├─ preload.js               Context bridge API
-│  ├─ app/index.html           Pop-out markup
-│  ├─ app/style.css            Light and Dark themes, picker and zoom styles
-│  ├─ app/renderer.js          Chat renderer and emoji picker
-│  ├─ app/markdown.js          Sanitizing markdown renderer
-│  ├─ app/discord-emojis.js    Bundled standard emoji catalog
-│  └─ package.json             Electron packaging scripts
-├─ tests/                      Node test suites and fake Phoenix harness
-├─ LICENSE                     MIT
-├─ THIRD_PARTY_NOTICES.md      Third-party attribution
-└─ SECURITY.md                 Reporting and security notes
+├─ src/MiniChat.js                  Sunbird plugin (JavaScript)
+├─ helper/
+│  ├─ Cargo.toml / Cargo.lock       Pinned Rust dependencies
+│  ├─ build.rs
+│  ├─ tauri.conf.json               Tauri 2 config, CSP, app identity
+│  ├─ capabilities/default.json     Minimal WebView permission set
+│  ├─ icons/icon.ico, tray.png
+│  ├─ src/main.rs                   Rust bridge, window lifecycle, tray, zoom, commands, unit tests
+│  └─ app/
+│     ├─ index.html                 Bundled pop-out markup + CSP
+│     ├─ style.css                  Light/Dark themes + picker + zoom
+│     ├─ renderer.js                Chat renderer + emoji picker
+│     ├─ markdown.js                Sanitizing markdown renderer
+│     ├─ tauri-bridge.js            Narrow frozen window.minichat API
+│     └─ discord-emojis.js          Bundled standard emoji catalog
+├─ tests/                           Node plugin + contract + markdown tests
+├─ .github/workflows/ci.yml         Node 22/24 + Rust CI
+├─ README.md, EVIDENCE.md, SECURITY.md, THIRD_PARTY_NOTICES.md, LICENSE
 ```
 
 ## Version history
 
-- **2.5.1**: Author set to RawryJuuju. Dead legacy reaction-picker CSS, an unused packaged icon, and unused placeholder callback arguments were removed. Empty alias arrays were dropped from the bundled emoji catalog, and packaging now removes 54 unused non-English Electron locale packs. No chat feature behavior changed. Added resource usage measurements and 54th automated test.
-- **2.5.0**: English interface and docs. Searchable Discord emoji picker with 1,914 standard emojis, server custom emojis from Phoenix cache, recent emojis and optional quick 😹. New `mini:list-emojis` bridge and `emoji-result` helper endpoint.
-- **2.4.0**: Display zoom buttons in the title bar, six levels, persisted preference, no window resizing.
-- **2.3.0**: Reply preview layout above the message header with a small avatar and hook; single quick 😹 reaction.
-- **2.2.0**: Replies using `message_reference`.
-- **2.1.0**: Close/reopen reliability, minimize, jump to real chat, reaction chips, inline edit/delete, typing, mention autocomplete, reconnect and topmost fixes.
-- **1.x**: Initial plugin and helper prototype.
+- **3.0.0**: Rust + Tauri 2 + WebView2 helper replaces Electron. Local bridge, window ownership, queue/body limits, CSP/capabilities and navigation restrictions implemented in Rust. Old debug eval routes removed. Installed footprint down from ~310 MiB to ~3.85 MiB; idle helper RAM down from 133 MB working set to 13.4 MB. UI and features preserved from 2.5.x.
+- **2.5.1**: English-only cleanup release, author RawryJuuju, dead CSS/icon removed, locale pruning, resource measurements. Last Electron release.
+- **2.5.0**: English interface, searchable Discord emoji picker with standard + custom server emojis, quick 😹.
+- **2.4.0**: Display zoom buttons, persistent zoom, window bounds untouched.
+- **2.3.0**: Reply preview layout above header, single quick 😹.
+- **2.2.0**: Replies using Discord message reference.
+- **2.1.0**: Close/reopen reliability, minimize, jump, reactions, inline edit/delete, typing, mention autocomplete, reconnect and topmost fixes.
+- **1.x**: Initial prototype.
 
-Some internal verification notes, screenshots and logs are kept out of this public repository because they contain local machine details or real chat content. No Discord tokens or user messages are committed.
+Old Electron screenshots and logs were local-only and were removed during the 3.0.0 migration.
 
 ## Credits and license
 
-MIT License. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Standard emoji data comes from [iamcal/emoji-data](https://github.com/iamcal/emoji-data) (MIT). Built with Electron and Electron Packager. Not affiliated with Discord.
+MIT License, copyright RawryJuuju. See [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [EVIDENCE.md](EVIDENCE.md). Built with Rust, Tauri, WebView2 and emoji-data (MIT). Not affiliated with Discord.

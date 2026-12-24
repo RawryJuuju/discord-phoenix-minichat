@@ -1,6 +1,6 @@
 {
   "name": "discord-phoenix-minichat",
-  "version": "2.5.1",
+  "version": "3.0.0",
   "private": true,
   "license": "MIT",
   "author": "RawryJuuju",
@@ -12,9 +12,9 @@
   "bugs": {
     "url": "https://github.com/RawryJuuju/discord-phoenix-minichat/issues"
   },
-  "description": "Always-on-top MiniChat pop-out windows for Discord Phoenix via Sunbird, with a local Electron helper.",
+  "description": "Always-on-top MiniChat pop-out windows for Discord Phoenix via Sunbird, with a lightweight Rust and WebView2 helper.",
   "scripts": {
     "test": "node --test tests/minichat.test.cjs tests/markdown.test.cjs tests/helper-contract.test.cjs",
-    "check": "node --check src/MiniChat.js && node --check companion/main.js && node --check companion/preload.js && node --check companion/app/renderer.js && node --check companion/app/markdown.js && node --check companion/app/discord-emojis.js && node --check scripts/prune-dist.cjs"
+    "check": "node --check src/MiniChat.js && node --check helper/app/renderer.js && node --check helper/app/markdown.js && node --check helper/app/discord-emojis.js && node --check helper/app/tauri-bridge.js"
   }
 }

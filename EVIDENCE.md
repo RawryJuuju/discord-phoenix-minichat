@@ -1,89 +1,71 @@
-# MiniChat 2.5.1 verification evidence
+# MiniChat 3.0.0 verification evidence
 
-Last updated: 24 December 2026. This public record contains no Discord tokens or private message content. Local screenshots, raw logs and build caches are not committed.
+Last updated: 24 December 2026. Public record without Discord tokens or raw private message content. Local screenshots, logs and test profiles are excluded by `.gitignore` and were removed after verification.
 
 ## Release identity
 
-| Artifact | SHA-256 | Notes |
+| Artifact | SHA-256 | Size / notes |
 | --- | --- | --- |
-| `src/MiniChat.js` and installed plugin | `5CA67F4C6152D93F5693326DA174DD50CC8DD87937F3E3A7DF5AC63B636D788C` | 55,488 bytes, version 2.5.1, author RawryJuuju |
-| Packaged `MiniChatHelper.exe` | `B9FEDC33A735582738177A105CDABBCCDE3C81CD683490B447078E07FA9E7F21` | rebuilt for 2.5.1 |
-| Packaged `resources/app.asar` | `FA4A7ACC06F6E3C2145C360BC8B9298C79280545743135D7BCCB950BC5920188` | 329,170 bytes |
+| `src/MiniChat.js` (source and installed plugin) | `AE3C5EFE146DF17AB6ABB440A3CA6939C7B2549908AE7D8D2C49C261BEECDED5` | 55,488 bytes, version 3.0.0, author RawryJuuju |
+| Rust `MiniChatHelper.exe` | `8B6B8E302FB2D492E8C133C079F632176CCD48AFB71190584ECBCDD86CCD6648` | 3,866,624 bytes, version 3.0.0, Rust stable 1.100.1 release build |
+| `WebView2Loader.dll` x64 | `86545B66CDB0603BC26B626FB9AD610CB6E71F28D468F5EA66DF23B03DDA96D5` | 160,880 bytes, from pinned `webview2-com-sys 0.39.1` crate |
+| Installed app folder | n/a | 4 files including LICENSE and notices, **4,031,650 bytes (3.85 MiB)** |
 
-The installed plugin was byte-identical to `src/MiniChat.js` after deployment. Final helper launch: normal mode, version 2.5.1, PID 4480, `windows=[]`, `preferences.json` zoom index 2 (100%). The debug endpoint returned HTTP 404 without debug environment flags. Discord's main window was left in the user's regular channel.
+Final normal helper after cleanup: version 3.0.0, runtime `rust-tauri-webview2`, PID 17644, one process, `windows=[]`, `preferences.json` zoom index 2 (100%). Discord left in the user's regular text channel. The previous Electron app folder (324,712,478 bytes) was replaced.
 
-Version 2.5.1 is a cleanup release. It changes author metadata, removes dead code/assets and compacts packaging. Chat behavior is unchanged from 2.5.0. The packaged 2.5.1 helper was started normally, opened one pop-out from the Discord header, rendered the state for the active channel, was sampled for resource usage, and closed cleanly back to zero windows. The full live emoji/reply walkthrough below belongs to 2.5.0; the code paths are unchanged and are covered by the automated suite in 2.5.1.
+## Automated verification
 
-## Automated checks
+- JavaScript/Node: **51/51 passing** (`npm test`, Node 24): 34 plugin, 6 markdown, 11 helper contract tests. `npm run check`: clean for plugin, renderer, markdown, emoji catalog and Tauri bridge.
+- Rust: **7/7 unit tests passing** (`cargo test --manifest-path helper/Cargo.toml --locked`).
+- Total automated checks: **58 passing**.
+- `cargo fmt --manifest-path helper/Cargo.toml -- --check`: clean.
+- `cargo clippy --manifest-path helper/Cargo.toml --all-targets --locked -- -D warnings`: clean.
+- RustSec: `cargo audit --file helper/Cargo.lock`, cargo-audit 0.23.0, advisory database loaded 1,691 advisories, scanned 423 lockfile dependencies: **0 vulnerabilities, exit 0**. Three `unmaintained` warnings: `zbus_names 4.3.5` (RUSTSEC-2026-0371), `zvariant 5.15.1` (RUSTSEC-2026-0370), `zvariant_derive 5.15.1` (RUSTSEC-2026-0372). `cargo tree --target x86_64-pc-windows-gnu -i zbus_names` and `... -i zvariant` report nothing to print, so these Unix/Linux desktop transitive crates are not in the Windows build graph. They remain recorded as non-Windows lockfile warnings rather than suppressed.
+- GitHub Actions workflow updated to run Node checks on Windows (22, 24) plus Rust fmt, clippy with `-D warnings`, unit tests and release build. Final CI result is on the repository Actions page and summarized in the final delivery.
 
-- `npm test`: **54/54 passing**.
-  - 34 plugin tests in `tests/minichat.test.cjs`.
-  - 6 markdown and HTML sanitization tests in `tests/markdown.test.cjs`.
-  - 14 helper contract tests in `tests/helper-contract.test.cjs`, including author metadata and the packaging locale prune script.
-- `npm run check`: clean syntax checks for the plugin, main process, preload, renderer, markdown renderer, bundled emoji catalog and prune script.
-- Tests were re-run after deleting local `companion/dist` and `companion/node_modules`; root tests and checks need only Node.js and still passed **54/54**.
-- GitHub Actions CI passes on Windows with Node.js 22 and 24. The 2.5.1 cleanup commit `69c34e5` passed both jobs (run 51595378320); the 2.5.0 commits also passed.
-- New emoji tests cover Phoenix `guild_emojis` cache lookup with a bound guild ID, static/animated CDN URLs, filtering unavailable emojis, empty server list for DMs, bridge/preload/plugin wiring, bundled catalog size/names and standard emoji button titles. English-copy checks protect translated static and dynamic strings. A test guards the title bug found during live testing where standard buttons briefly had `:undefined:` titles.
+## Live verification of the Rust renderer bridge
 
-## Resource usage, final 2.5.1 build
+For renderer DOM and IPC observation, a debug-profile GNU build ran in an isolated data directory on alternate port 37823 with a test-only WebView2 remote-debugging environment. None of these test flags are part of the normal installed helper. The production release was then verified separately on port 37821 without test flags.
 
-Environment: Windows x64, Electron 45.8.2 packaged helper, Discord open in a regular text channel with the default 50-message window. Helper idle baseline sampled over 15 seconds after settling. One pop-out opened through the real Discord header button, settled, then sampled over 15 seconds. Values are approximate and vary with GPU driver, chat activity and system load.
+1. Opened a synthetic channel `123456789012345678`. WebView2 loaded `http://tauri.localhost/`; helper log recorded `window opened`, `window shown`, `renderer loaded`. A subsequent watchdog test (plugin polling stopped) closed the window after 20 seconds and the helper remained alive in the tray after a previous exit-on-last-window bug was fixed and retested.
+2. The narrow bridge existed as a frozen `window.minichat` with exactly the 21 expected API keys (16 async invokes, 5 event listeners). CSP did not block Tauri IPC. A synthetic state with one message rendered `RawryJuuju`, timestamp, and `Rust helper renderer is working.`; title changed to `MiniChat · Rust test channel`; zoom labels were `Zoom out (100%)` / `Zoom in (100%)`.
+3. Typed `Hello from the Rust helper` and clicked send. Renderer showed `Sending...`; Node UTF-8 poller received command `{type:"send",channelId:"123456789012345678",text:"Hello from the Rust helper",replyToMessageId:"",requestId:"wmy1ni8vj_1"}`. Posting `/send-result` with that request ID delivered the event; renderer cleared input and displayed `Sent`.
+4. Emoji picker: clicking the smile button queued `{type:"emojis",requestId:"em2"}`. Renderer showed `Loading server emojis...`, 1,914 standard choices and categories. Posting `/emoji-result` with a custom emoji entry produced a `SERVER EMOJIS` section and custom button. Search `fire` narrowed to the expected choices. Selecting `:fire:` produced browser reaction command `{type:"react",emoji:"🔥",messageId:"123456789012345679",requestId:"r8"}`. Quick 😹 produced `{emoji:"😹"}`. Earlier PowerShell logging displayed emoji as `??`; the UTF-8 Node poller proved the actual bridge payload was correct UTF-8.
+5. Zoom: at 100%, `innerWidth=439`, `devicePixelRatio=1`. Clicking zoom-in wrote `{"zoomIndex":3}`, status `Display size 110%`, titles `Zoom out (110%)` / `Zoom in (110%)`, and CSS viewport `innerWidth=399`, `devicePixelRatio=1.1`. Clicking zoom-out returned 100%, preferences `zoomIndex=2`, `innerWidth=492` (the visible window had moved or resized earlier during the test session from outside the zoom buttons; source not investigated). Native `GetWindowRect` immediately before and after the 110→100 zoom change was identical (`-2,106,508x437` in that session) and `windows.json` was unchanged by zoom. Zoom never calls a native resize API; it only calls Tauri `set_zoom`.
+6. Clicking the renderer close button destroyed the window, queued `{type:"closed",channelId:"123456789012345678"}`, and the helper stayed alive (PID 18384). Reopening then calling plugin `/close` returned `{"closed":true,"ok":true}`; command log line count stayed 8 before and after, confirming plugin-requested close is not misreported as user close. `/open` again focused/opened correctly.
+7. Security probes on isolated instance: `/health` without token 403; wrong token 403; correct token with `Host: evil.example` 403; bad channel `../bad` 400; removed `/debug/eval` 404 even while debug binary; JSON body over 4 MiB returned 413 `{"error":"body_too_large","ok":false}`. Unit tests cover constant-time token compare, Host allowlist, queue cap, request/message/emoji/query limits and saved-bounds validation.
+8. An accidental watchdog exit exposed a real lifecycle bug: Tauri exits when the last window closes unless prevented. Rust now calls `api.prevent_exit()` in `RunEvent::ExitRequested` when `shutting_down` is false (set only by tray Quit). Retest confirmed only one helper process remains after all pop-outs close. Tray menu Quit was not exercised interactively in final normal mode; the process was restarted for cleanup instead.
 
-| State | Processes | Working set (`Win32_Process.WorkingSetSize`) | Private commit (`PrivatePageCount`) | CPU |
-| --- | ---: | ---: | ---: | ---: |
-| Idle helper, no pop-outs | 3 | 133.0 MB | 64.3 MB | 0.10% of one core |
-| One pop-out open | 4 | 339.1 MB | 210.0 MB | 1.14% of one core |
-| Extra cost of one open pop-out versus idle | +1 renderer | +206.1 MB | +145.7 MB | +1.04 percentage points |
+## Live verification of installed release and resource measurements
 
-Windows performance counters in the one-window state reported a **Task Manager-style private working set of 117.7 MB** total: main 24.9 MB, GPU 48.0 MB, utility 7.7 MB, renderer 37.0 MB. This is the most useful figure to compare with Task Manager's Memory column. Total working set is larger because it includes shared pages and a single shared page can appear in multiple process rows.
+Installed final Rust executable plus WebView2 loader in `%LOCALAPPDATA%\MiniChatHelper\app`, updated the Sunbird plugin to 3.0.0, restarted Discord through Sunbird, and opened a real pop-out through the Discord header button.
 
-| Process, one window open | PID | Working set | Private commit | CPU |
-| --- | ---: | ---: | ---: | ---: |
-| Main helper | 2580 | 95.8 MB | 33.1 MB | 0.52% |
-| GPU process | 7680 | 97.4 MB | 114.9 MB | 0.31% |
-| Renderer (the pop-out) | 10220 | 108.9 MB | 49.9 MB | 0.31% |
-| Utility / network | 1880 | 37.0 MB | 12.1 MB | 0.00% |
+- Helper log: window opened at saved bounds with `alwaysOnTop true`, `window shown`, `renderer loaded`, state `messages=0 loading=true`, then state `messages=50 loading=false`. Native `GetWindowText` gave `MiniChat - ⭐┃inner-chat`, `IsWindowVisible=True`, `WS_EX_TOPMOST=True`.
+- Normal installed helper without test flags: health `{"app":"minichat-helper","ok":true,"runtime":"rust-tauri-webview2","version":"3.0.0","pid":4260,"windows":[... ]}`. `/debug/eval`, `/debug/bounds`, `/debug/state` all 404; no token 403; bad Host 403.
+- Closing via native `WM_CLOSE` logged `window closed by user 1422974312033292389`; helper health returned `windows=[]` and PID stayed alive. All WebView2 children exited. Discord main window stayed in the regular channel.
+- Cleanup: stopped helper, removed the 10.39 MB test WebView2 profile under app data, removed the 31.56 MB default test profile from LocalAppData, removed isolated temp files, restarted installed helper normally as PID 17644. Final runtime data 1,111 bytes (helper.log, preferences.json, windows.json). Old Electron runtime caches/profile entries were removed during migration, retaining only saved bounds and zoom preferences.
 
-Approximate memory per one open MiniChat: **about 118 MB Task Manager Memory**, **339 MB total working set**, **210 MB private committed memory**. Electron's runtime accounts for most of the footprint; MiniChat's plugin is about 54 KiB and its renderer code/style/data are small. Each additional pop-out would add another renderer process; a second window was not measured. CPU varies with live chat updates; the 15-second idle sample was about 1.1% of one logical core, with short spikes possible during startup or incoming traffic.
+### Memory samples
 
-Disk results: installed helper **324,712,478 bytes (309.7 MiB)** in 19 files after pruning locales, versus 375,338,296 bytes before. Plugin 55,488 bytes. Helper runtime data was reduced from 58.2 MB before cleanup to about 1.40 MB after clearing Chromium caches and stale debug screenshots, then launching the final helper normally.
+`Win32_Process.WorkingSetSize` and `.PrivatePageCount`; Task Manager-style private working set from `Win32_PerfFormattedData_PerfProc_Process.WorkingSetPrivate`. WebView2 children found by recursive parent PID from installed helper. CPU over 15 seconds.
 
-## Live verification carried from 2.5.0
+| Build | State | Procs | Working set | Private commit | Task Manager-style private WS | CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Electron 2.5.1 | idle | 3 | 133.0 MB | 64.3 MB | not sampled | 0.10% |
+| Electron 2.5.1 | one pop-out | 4 | 339.1 MB | 210.0 MB | 117.7 MB | 1.14% |
+| **Rust 3.0.0** | **idle fresh** | **1** | **13.4 MB** | **2.5 MB** | not sampled fresh | 0.00% |
+| **Rust 3.0.0** | **one real pop-out** | **7** | **371.0 MB** | **187.1 MB** | **101.0 MB** | 1.77% |
+| Rust 3.0.0 | after close, children gone | 1 | 23.9 MB | 5.4 MB | 2.1 MB | not sampled |
 
-Environment: Windows x64, Discord Phoenix through Sunbird, packaged helper in opt-in local debug mode for DOM observation. A dedicated test channel with one available custom server emoji was used.
+Rust one-window per-process values (WS / private commit / Task-Manager private WS MB): Rust main 25.1 / 5.6 / 3.6; WebView2 browser 106.6 / 30.4 / 23.2; GPU 79.4 / 86.6 / 32.3; renderer 81.1 / 42.5 / 30.4; network utility 41.4 / 11.6 / 6.9; storage utility 19.3 / 7.0 / 2.7; crashpad 18.1 / 3.4 / 2.0. Sum: 371.0 / 187.1 / 101.0 MB. One total working-set row rounded from process sums; per-row sums may differ by 0.1 MB.
 
-1. Opened a pop-out from the channel header. Title bar tooltips were English: `Open in Discord and close pop-out`, `Reload messages`, `Zoom out (100%)`, `Zoom in (100%)`, `Minimize`, `Close pop-out`. Composer placeholder: `Message #k`. Reply cancel title: `Cancel reply`. Empty state title: `No messages yet`.
-2. Sent a temporary own message. Hover action titles: `Reply`, `Add reaction 😹 :joy_cat:`, `Choose a Discord emoji`, `Edit message`, `Delete message`.
-3. Clicked `Choose a Discord emoji`. Picker opened with title `Discord emojis`, search placeholder `Search Discord emojis`, footer `Standard Discord emojis and this server's custom emojis`.
-4. Before search, `SERVER EMOJIS` showed one custom animated server emoji from the Discord CDN, followed by standard groups `SYMBOLS`, `ACTIVITIES`, `FLAGS`, `TRAVEL & PLACES`, `FOOD & DRINK`, `ANIMALS & NATURE`, `PEOPLE & BODY`, `OBJECTS`, `SMILEYS & EMOTION`. Total choices: 1,915 (1,914 standard plus one custom).
-5. Search `fire` returned ten matches including `:fire:` 🔥; nonmatching server emojis were hidden. Clicking `:fire:` added a standard reaction; Discord state reported emoji `🔥`, count 2, `me=true`; chip title `Remove reaction :🔥:`.
-6. Reopened picker: `RECENTLY USED` showed `:fire:` first, then `SERVER EMOJIS` and standard groups. Clicking animated custom `:1_:` added it; state showed animated true, `me=true`, CDN GIF URL; chip title `Remove reaction :1_:`.
-7. Closed picker via close button. Clicked each reaction chip to remove both reactions; state had none left. Deleted the temporary message through `Delete this message from Discord?`; state no longer contained it and a read-only cache query returned zero rows.
+Interpretation: Rust removes nearly all tray baseline and almost all disk footprint, but WebView2 remains a multi-process Chromium engine. Task Manager one-window memory improved about 14% (117.7 → 101.0 MB) and private commit about 11%; total working set rose 339 → 371 MB due to shared pages. CPU sample was not improved. Disk: 309.7 MiB → 3.85 MiB installed (about 98.8% smaller). These are single-machine samples and not guarantees.
 
-## Live display zoom verification carried from 2.4
+## Residual risk and notes
 
-At 100%, pop-out bounds were 390 x 583, `devicePixelRatio=1`, CSS viewport 390 x 583. A real mouse click on title bar magnifier-plus changed `devicePixelRatio` to 1.1 and CSS viewport to 355 x 530 while `/debug/bounds` stayed 390 x 583 at the same position. Clicks reached 125% (DPR 1.25, CSS width 312) and 150% (DPR 1.5, CSS width 260, plus disabled). Stepping down reached 80% (DPR 0.8, CSS width 487, minus disabled). Restarting the helper at 110% reopened at DPR 1.1 and width 355. Preference was reset to 100%. 2.5.0 labels are English: `Zoom in (percent)`, `Zoom out (percent)`, status `Display size percent`.
-
-## Cleanup record for 2.5.1
-
-Code and package:
-
-- Removed `.reaction-picker` CSS rules (11 lines, three dead selectors) left from the old emoji picker removed in 2.3.0.
-- Removed `companion/app/icon.png` (9,459 bytes), which was never referenced; packaging uses `icon.ico` and the tray uses `tray.png`.
-- Removed unused placeholder callback parameters in `markdown.js` channel and role mention replacement callbacks.
-- Removed 1,856 empty `"a":[]` alias arrays from `discord-emojis.js`, saving 12,992 bytes without changing any emoji, name, group, descriptive name or non-empty alias.
-- Added `scripts/prune-dist.cjs`; packaging now removes 54 unused non-English Electron `.pak` locale files, saving 48.3 MB while keeping `en-US.pak`.
-- Set author to RawryJuuju in `LICENSE`, root `package.json`, `companion/package.json` and the plugin `@author` header. Version bumped to 2.5.1 in plugin, helper, packages, lockfile and tests.
-- Removed local-only legacy prototypes (`src/legacy-v1.0.0`, `tests/legacy-v1.0.0`), old screenshots (16 files, 2.82 MB), raw old evidence logs (6 files, 0.14 MB), internal `PLAN.md`, and the temporary research folder (`%TEMP%\phoenix-mod-research`, 10.42 MB). These were never part of the public repository.
-- Removed regenerable local `companion/dist` (19 files, 309.7 MiB) after installing the final build, and `companion/node_modules` (1,598 files, 386.2 MiB) after packaging. Recreate with `cd companion; npm ci` and build with `npm run package`.
-- Cleared helper Chromium shader/GPU/network caches and old local debug screenshots from `%APPDATA%\MiniChatHelper`; kept `preferences.json`, `windows.json` and `helper.log`.
-
-Retained on purpose: opt-in debug endpoints and smoke/contract tests (they protect behavior and are disabled in normal mode), local license notices, all working chat features, auto-update-free deterministic packaging, and the small readable source modules. No user-facing feature was removed.
-
-## Known boundaries
-
-- File upload, drag-and-drop, pasted images and voice notes are not implemented because the installed Sunbird JavaScript plugin API lacks raw binary request/response body support for multipart uploads; upstream reports are referenced in README.
-- Live custom emoji verification used one available server emoji in the test guild. A guild with no cached emoji row shows standard emojis only.
-- Reply live tests in earlier versions targeted the tester's own message. Replies to other accounts use the same `message_reference` payload covered by tests.
-- Dark theme and some settings variants are covered by contract tests and earlier versions; latest full live picker pass used Light theme.
-- Memory figures are single-machine Windows samples, not a guarantee across GPUs, themes, attachments, media-heavy chats or more windows.
+- No software can be proven vulnerability-free. This audit covers MiniChat's own Rust/JS code, its Tauri capability/CSP setup, removed Electron debug surface, and point-in-time RustSec results. WebView2 is a Microsoft-maintained OS component outside the repository and should stay updated through Windows/Edge.
+- Three cargo-audit unmaintained warnings remain in the lockfile for Unix-only transitive crates; none are compiled for the Windows target. Full lockfile still scanned.
+- Local release was compiled with Rust stable GNU Windows toolchain plus WinLibs because the host lacked the MSVC C++ workload. GNU ld printed `.rsrc merge failure: multiple non-default manifests`; resulting executable had correct icon/runtime behavior, but standard Windows CI uses stable MSVC and is the reference toolchain. Local GNU warning is recorded for transparency.
+- WebView2 profile/cache is stored under `%APPDATA%\MiniChatHelper\WebView2`; one used channel created about 10.9 MB profile/cache. It was removed in final cleanup; it will be recreated when a pop-out next opens.
+- Tray Quit was not clicked interactively on final build; unit/lifecycle code sets shutting_down then calls exit, and normal process stop/restart works. `prevent_exit` path was verified by watchdog/zero-window retest.
+- File uploads remain blocked by Sunbird's JavaScript API boundary, as documented in README. Rust helper does not change that limitation.

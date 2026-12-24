@@ -2,14 +2,14 @@
 <html lang="en" class="theme-dark">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src https: http: data:; media-src https: http:; connect-src 'none'; font-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src https: http: data:; media-src https: http:; connect-src ipc: http://ipc.localhost; font-src 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MiniChat</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div id="app" class="app">
-    <header class="titlebar">
+    <header class="titlebar" data-tauri-drag-region>
       <div class="title-left">
         <svg class="mc-logo" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4.2 4.5h15.6c1.2 0 2.2 1 2.2 2.2v8.4c0 1.2-1 2.2-2.2 2.2H10l-4.5 3.4v-3.4h-1.3c-1.2 0-2.2-1-2.2-2.2V6.7c0-1.2 1-2.2 2.2-2.2Z" fill="currentColor"/>
@@ -109,6 +109,7 @@
   </div>
   <script src="discord-emojis.js"></script>
   <script src="markdown.js"></script>
+  <script src="tauri-bridge.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

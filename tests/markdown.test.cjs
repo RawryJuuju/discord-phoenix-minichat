@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { renderMarkdown, escapeHtml } = require(path.join(__dirname, "..", "companion", "app", "markdown.js"));
+const { renderMarkdown, escapeHtml } = require(path.join(__dirname, "..", "helper", "app", "markdown.js"));
 
 test("raw HTML and scripts in message text are always escaped", () => {
   const out = renderMarkdown('<img src=x onerror="alert(1)"> <script>alert(1)</script> & "kutip"');
@@ -37,8 +37,8 @@ test("fenced code is escaped and not formatted as markdown", () => {
 
 test("links are turned into safe clickable anchors and bare URLs keep trailing punctuation out", () => {
   const out = renderMarkdown("[site](https://example.com/a?x=1&y=2) and https://example.org/b, ok.");
-  assert.match(out, /<a class="link" href="https:\/\/example\.com\/a\?x=1&amp;y=2" data-external="1">site<\/a>/);
-  assert.match(out, /<a class="link" href="https:\/\/example\.org\/b" data-external="1">https:\/\/example\.org\/b<\/a>, ok\./);
+  assert.match(out, /<a class="link" href="https:\/\/example\.com\/a\?x=1&amp;y=2" data-external="1" rel="noopener noreferrer">site<\/a>/);
+  assert.match(out, /<a class="link" href="https:\/\/example\.org\/b" data-external="1" rel="noopener noreferrer">https:\/\/example\.org\/b<\/a>, ok\./);
   const bad = renderMarkdown("[click](javascript:alert(1))");
   assert.doesNotMatch(bad, /href=/);
   assert.match(bad, /\[click\]\(javascript:alert\(1\)\)/);

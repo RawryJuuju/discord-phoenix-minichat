@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  node:
     runs-on: windows-latest
     strategy:
       fail-fast: false
@@ -23,7 +23,25 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - name: Syntax checks
+      - name: JavaScript syntax checks
         run: npm run check
-      - name: Automated tests
+      - name: Plugin and helper contract tests
         run: npm test
+
+  rust:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install stable Rust with clippy and rustfmt
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - name: Formatting check
+        run: cargo fmt --manifest-path helper/Cargo.toml -- --check
+      - name: Lint with warnings denied
+        run: cargo clippy --manifest-path helper/Cargo.toml --all-targets --locked -- -D warnings
+      - name: Rust unit tests
+        run: cargo test --manifest-path helper/Cargo.toml --locked
+      - name: Optimized helper build
+        run: cargo build --release --manifest-path helper/Cargo.toml --locked

@@ -1,10 +1,10 @@
 # Third-party notices
 
-MiniChat's own source is licensed under the MIT License in [LICENSE](LICENSE). It depends on or bundles the following third-party material.
+MiniChat's own source is licensed under the MIT License in [LICENSE](LICENSE). It uses the following third-party material.
 
 ## emoji-data
 
-`companion/app/discord-emojis.js` is generated from the emoji-data dataset at https://github.com/iamcal/emoji-data . Only the character, short name, aliases, group and descriptive name are included. The generated catalog is used to display and search standard Unicode emojis in MiniChat's picker. Character artwork is rendered by the operating system's emoji font, not shipped in this repository.
+`helper/app/discord-emojis.js` is generated from the emoji-data dataset at https://github.com/iamcal/emoji-data . Only the character, short name, aliases, group and descriptive name are included. The generated catalog is used to display and search standard Unicode emojis in MiniChat's picker. Character artwork is rendered by the operating system's emoji font, not shipped in this repository.
 
 ```
 The MIT License (MIT)
@@ -30,9 +30,21 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Electron, Electron Packager and packaged dependencies
+## Rust helper, Tauri and WebView2
 
-The helper is built with Electron (MIT) and Electron Packager (BSD-2-Clause). Running `npm ci` in `companion/` installs those development tools and their transitive dependencies under their own licenses. Packaged builds include Electron's license files and dependencies as produced by Electron Packager. See `companion/package-lock.json` for exact development dependency versions.
+The native helper is built with Rust and Tauri 2. Direct dependencies declared in `helper/Cargo.toml` (resolved versions in `helper/Cargo.lock`):
+
+| Crate | License |
+| --- | --- |
+| `tauri`, `tauri-build`, `tauri-plugin-single-instance` | MIT OR Apache-2.0 |
+| `serde`, `serde_json` | MIT OR Apache-2.0 |
+| `tiny_http` | MIT OR Apache-2.0 |
+| `url` | MIT OR Apache-2.0 |
+| `subtle` | BSD-3-Clause |
+
+Tauri pulls in additional transitive crates such as `wry`, `tao`, `webview2-com`, `windows-sys`, `tokio`, `tracing` and others under their own permissive licenses. Their exact versions are pinned in `helper/Cargo.lock`; license texts are available from each crate's package metadata and source. Building with Cargo respects the license notices of every included dependency.
+
+On Windows, Tauri renders through **Microsoft Edge WebView2**, an operating system component subject to Microsoft's terms. MiniChat does not redistribute the WebView2 runtime or Chromium. Microsoft Edge WebView2 Evergreen Runtime is already present on the verified machine. Tauri also uses standard Windows system libraries such as `shell32.dll`, `kernel32.dll` and `user32.dll`.
 
 ## Discord, Discord Phoenix and Sunbird
 

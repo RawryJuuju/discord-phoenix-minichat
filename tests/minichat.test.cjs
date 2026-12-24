@@ -31,7 +31,7 @@ function iso(minute) {
 }
 
 test("manifest, header button, and settings are registered with pop-out defaults", async (t) => {
-  assert.match(SRC, /@version 2\.5\.1/);
+  assert.match(SRC, /@version 3\.0\.0/);
   assert.match(SRC, /@permissions gateway discord http/);
   assert.doesNotMatch(SRC, /console\.log/);
   const host = createHost();

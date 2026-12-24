@@ -42,7 +42,7 @@
 
     // Markdown links (the escaped URL is already attribute-safe).
     text = text.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, label, url) =>
-      put('<a class="link" href="' + url + '" data-external="1">' + label + '</a>')
+      put('<a class="link" href="' + url + '" data-external="1" rel="noopener noreferrer">' + label + '</a>')
     );
 
     // Custom Discord emoji.
@@ -62,7 +62,7 @@
         trailing = m[0];
         url = url.slice(0, -trailing.length);
       }
-      return put('<a class="link" href="' + url + '" data-external="1">' + url + '</a>') + trailing;
+      return put('<a class="link" href="' + url + '" data-external="1" rel="noopener noreferrer">' + url + '</a>') + trailing;
     });
 
     // Headings and blockquotes, line based.

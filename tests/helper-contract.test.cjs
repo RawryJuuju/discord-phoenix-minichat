@@ -3,221 +3,243 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
 
 const root = path.join(__dirname, "..");
-const plugin = fs.readFileSync(path.join(root, "src", "MiniChat.js"), "utf8");
-const main = fs.readFileSync(path.join(root, "companion", "main.js"), "utf8");
-const preload = fs.readFileSync(path.join(root, "companion", "preload.js"), "utf8");
-const renderer = fs.readFileSync(path.join(root, "companion", "app", "renderer.js"), "utf8");
-const html = fs.readFileSync(path.join(root, "companion", "app", "index.html"), "utf8");
-const style = fs.readFileSync(path.join(root, "companion", "app", "style.css"), "utf8");
-const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-const companionPkg = JSON.parse(fs.readFileSync(path.join(root, "companion", "package.json"), "utf8"));
+const read = (...parts) => fs.readFileSync(path.join(root, ...parts), "utf8");
+const plugin = read("src", "MiniChat.js");
+const rust = read("helper", "src", "main.rs");
+const bridge = read("helper", "app", "tauri-bridge.js");
+const renderer = read("helper", "app", "renderer.js");
+const html = read("helper", "app", "index.html");
+const style = read("helper", "app", "style.css");
+const emojiData = read("helper", "app", "discord-emojis.js");
+const pkg = JSON.parse(read("package.json"));
+const tauri = JSON.parse(read("helper", "tauri.conf.json"));
+const capability = JSON.parse(read("helper", "capabilities", "default.json"));
+const cargo = read("helper", "Cargo.toml");
+const cargoLock = read("helper", "Cargo.lock");
 
-test("plugin and helper share the same version, port, and loopback bridge token", () => {
-  assert.equal(pkg.version, "2.5.1");
-  assert.equal(companionPkg.version, "2.5.1");
+test("plugin and Rust helper share version 3.0.0, author, port and loopback token", () => {
+  assert.equal(pkg.version, "3.0.0");
   assert.equal(pkg.author, "RawryJuuju");
-  assert.equal(companionPkg.author, "RawryJuuju");
+  assert.equal(pkg.license, "MIT");
+  assert.equal(pkg.repository.url, "git+https://github.com/RawryJuuju/discord-phoenix-minichat.git");
+  assert.equal(tauri.version, "3.0.0");
+  assert.match(cargo, /^name = "minichat-helper"$/m);
+  assert.match(cargo, /^version = "3\.0\.0"$/m);
+  assert.match(cargo, /^authors = \["RawryJuuju"\]$/m);
+  assert.match(plugin, /@version 3\.0\.0/);
   assert.match(plugin, /@author RawryJuuju/);
-  assert.match(plugin, /@version 2\.5\.1/);
-  assert.match(plugin, /HELPER_BASE = "http:\/\/127\.0\.0\.1:37821"/);
-  assert.match(main, /PORT = Number\(process\.env\.MINICHAT_HELPER_PORT \|\| 37821\)/);
-  const pluginToken = plugin.match(/HELPER_TOKEN = "([^"]+)"/)[1];
-  const mainToken = main.match(/TOKEN = process\.env\.MINICHAT_HELPER_TOKEN \|\| '([^']+)'/)[1];
-  assert.equal(pluginToken, mainToken);
-  assert.ok(pluginToken.length >= 16);
   assert.match(plugin, /@permissions gateway discord http/);
-  assert.match(main, /server\.listen\(PORT, HOST/);
-  assert.match(main, /const HOST = '127\.0\.0\.1'/);
+  assert.match(plugin, /HELPER_BASE = "http:\/\/127\.0\.0\.1:37821"/);
+  assert.match(rust, /const HOST: &str = "127\.0\.0\.1";/);
+  assert.match(rust, /const DEFAULT_PORT: u16 = 37821;/);
+  const pluginToken = plugin.match(/HELPER_TOKEN = "([^"]+)"/)[1];
+  const rustToken = rust.match(/const DEFAULT_TOKEN: &str = "([^"]+)"/)[1];
+  assert.equal(pluginToken, rustToken);
+  assert.ok(pluginToken.length >= 16);
+  assert.match(rust, /const VERSION: &str = env!\("CARGO_PKG_VERSION"\);/);
+  assert.match(cargoLock, /name = "tauri"\nversion = "2\./);
+  assert.match(cargoLock, /name = "tiny_http"/);
+  assert.doesNotMatch(cargo, /electron|tauri\s*=\s*\{[^}]*version\s*=\s*"3/);
 });
 
-test("helper opts into pop-out window behavior: separate windows, always-on-top, free resize", () => {
-  assert.match(main, /new BrowserWindow\(/);
-  assert.match(main, /resizable: true/);
-  assert.match(main, /frame: false/);
-  assert.match(main, /minWidth: 320/);
-  assert.match(main, /minHeight: 260/);
-  assert.match(main, /alwaysOnTop/);
-  assert.match(main, /if \(alwaysOnTop\) win\.setAlwaysOnTop\(true, 'screen-saver'\)/);
-  assert.doesNotMatch(main, /win\.moveTop\(\)/);
-  assert.match(main, /windows\.set\(channelId, win\)/);
-  assert.match(main, /type: 'closed', channelId/);
-  assert.match(main, /\/close-all/);
+test("Tauri config and capability use least privilege and strict CSP", () => {
+  assert.equal(tauri.productName, "MiniChatHelper");
+  assert.equal(tauri.identifier, "com.rawryjuuju.minichat.helper");
+  assert.equal(tauri.build.frontendDist, "app");
+  assert.equal(tauri.app.withGlobalTauri, true);
+  assert.deepEqual(tauri.app.windows, []);
+  assert.equal(tauri.bundle.active, false);
+  const csp = tauri.app.security.csp;
+  assert.match(csp, /default-src 'none'/);
+  assert.match(csp, /script-src 'self'/);
+  assert.match(csp, /object-src 'none'|default-src 'none'/);
+  assert.match(csp, /connect-src ipc: http:\/\/ipc\.localhost/);
+  assert.doesNotMatch(csp, /unsafe-eval/);
+  assert.equal(csp.includes('*'), false);
+  assert.equal(capability.identifier, "default");
+  assert.deepEqual(capability.windows, ["minichat-*"]);
+  assert.deepEqual(capability.permissions.slice().sort(), [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging",
+  ]);
+  const caps = fs.readdirSync(path.join(root, "helper", "capabilities"));
+  assert.deepEqual(caps, ["default.json"]);
+  assert.doesNotMatch(JSON.stringify(capability), /shell|fs:|http:|process|dialog|core:default/);
 });
 
-test("helper bridge exposes the endpoints the plugin calls and keeps auth on every route", () => {
-  for (const endpoint of ["/health", "/windows", "/open", "/state", "/send-result", "/autocomplete-result", "/close", "/close-all", "/commands"]) {
-    assert.ok(main.includes("'" + endpoint + "'"), "missing helper endpoint " + endpoint);
+test("static HTML keeps a locked-down CSP, no inline script, and loads only bundled scripts", () => {
+  const meta = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/);
+  assert.ok(meta, "missing CSP meta");
+  assert.match(meta[1], /default-src 'none'/);
+  assert.match(meta[1], /script-src 'self'/);
+  assert.match(meta[1], /connect-src ipc: http:\/\/ipc\.localhost/);
+  assert.doesNotMatch(meta[1], /unsafe-eval/);
+  assert.match(html, /<header class="titlebar" data-tauri-drag-region>/);
+  const scripts = [...html.matchAll(/<script([^>]*)>/g)].map((match) => match[1]);
+  assert.deepEqual(scripts.map((attrs) => (attrs.match(/src="([^"]+)"/) || [])[1]), [
+    "discord-emojis.js",
+    "markdown.js",
+    "tauri-bridge.js",
+    "renderer.js",
+  ]);
+  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/i);
+  assert.doesNotMatch(html, /\son[a-z]+\s*=|nodeIntegration|preload\.js|ipcRenderer|http:\/\/[^"]+\.js/);
+  const files = fs.readdirSync(path.join(root, "helper", "app")).sort();
+  assert.deepEqual(files, [
+    "discord-emojis.js",
+    "index.html",
+    "markdown.js",
+    "renderer.js",
+    "style.css",
+    "tauri-bridge.js",
+  ]);
+});
+
+test("Tauri bridge exposes the narrow API and derives channel ownership in Rust", () => {
+  const apis = [
+    "getState", "send", "refresh", "close", "minimize", "zoomIn", "zoomOut", "getZoom", "jump",
+    "react", "edit", "remove", "typing", "autocomplete", "listEmojis", "openExternal",
+    "onState", "onSendResult", "onAutocompleteResult", "onEmojiResult", "onZoomChanged",
+  ];
+  for (const api of apis) assert.ok(bridge.includes(api + ":"), "bridge missing " + api);
+  const invoked = [...bridge.matchAll(/invoke\('([^']+)'/g)].map((match) => match[1]);
+  assert.deepEqual(invoked.sort(), [
+    "mini_autocomplete", "mini_close", "mini_delete", "mini_edit", "mini_get_state", "mini_get_zoom",
+    "mini_jump", "mini_list_emojis", "mini_minimize", "mini_open_external", "mini_react",
+    "mini_refresh", "mini_send", "mini_typing", "mini_zoom_in", "mini_zoom_out",
+  ]);
+  const events = [...bridge.matchAll(/\bon\('([^']+)'/g)].map((match) => match[1]);
+  assert.deepEqual(events, ["state", "send-result", "autocomplete-result", "emoji-result", "zoom-changed"]);
+  assert.doesNotMatch(bridge, /channelId|channel_id|ipcRenderer|eval\(|fetch\(|XMLHttpRequest/);
+  assert.match(bridge, /Object\.defineProperty\(window, 'minichat', \{ value: api, writable: false, configurable: false, enumerable: true \}\);/);
+  assert.match(bridge, /Object\.freeze\(api\)/);
+  assert.equal((bridge.match(/Object\.freeze\(api\)/g) || []).length, 1);
+
+  const handler = rust.match(/\.invoke_handler\(tauri::generate_handler!\[(.*?)\]\)/s);
+  assert.ok(handler, "missing invoke handler");
+  const rustCommands = [...handler[1].matchAll(/\b(mini_[a-z_]+)\b/g)].map((match) => match[1]).sort();
+  assert.deepEqual(rustCommands, invoked.sort());
+  const commandFns = [...rust.matchAll(/#\[tauri::command\]\s+fn\s+(mini_[a-z_]+)/g)].map((match) => match[1]).sort();
+  assert.deepEqual(commandFns, invoked.sort());
+  assert.ok((rust.match(/owner_for\(&window\)\?/g) || []).length >= invoked.length, "every command must authorize the invoking window");
+  for (const section of rust.split("#[tauri::command]").slice(1)) {
+    const header = section.slice(0, section.indexOf(") ->") + 1);
+    assert.doesNotMatch(header, /channel_id|channelId|window_label|label\s*:/, "renderer must not choose its channel");
   }
-  const tokenCheck = main.indexOf("req.headers['x-minichat-token'] !== TOKEN");
-  assert.ok(tokenCheck > 0);
-  assert.ok(tokenCheck < main.indexOf("url.pathname === '/health'"));
-  assert.match(main, /commands: picked, windows: Array\.from\(windows\.keys\(\)\)/);
-});
-
-test("user close is queued as a user action, not as a plugin-requested close", () => {
-  const closeBlock = main.slice(main.indexOf("ipcMain.on('mini:close'"), main.indexOf("ipcMain.on('mini:minimize'"));
-  assert.match(closeBlock, /closeWindow\(channelId, false\)/);
-  assert.match(main, /else closingByPlugin\.delete\(channelId\)/);
-  assert.match(main, /ipcMain\.on\('mini:minimize'/);
-  assert.match(main, /win\.minimize\(\)/);
-});
-
-test("new pop-out commands are wired end-to-end: minimize, jump, reaction, edit, delete, typing, autocomplete", () => {
-  for (const ipc of ["mini:minimize", "mini:jump", "mini:react", "mini:edit", "mini:delete", "mini:typing", "mini:autocomplete"]) {
-    assert.ok(main.includes("'" + ipc + "'"), "main missing IPC " + ipc);
+  for (const source of [renderer, bridge, html]) {
+    assert.doesNotMatch(source, /\brequire\(|\bimport\s+.*from\b|ipcRenderer|nodeIntegration|__TAURI__\.shell|__TAURI__\.fs/);
   }
-  for (const api of ["minimize", "jump", "react", "edit", "remove", "typing", "autocomplete", "onAutocompleteResult"]) {
-    assert.ok(preload.includes(api + ":"), "preload missing " + api);
-  }
-  assert.match(plugin, /if \(cmd\.type === "react"\)/);
-  assert.match(plugin, /if \(cmd\.type === "edit"\)/);
-  assert.match(plugin, /if \(cmd\.type === "delete"\)/);
-  assert.match(plugin, /if \(cmd\.type === "typing"\)/);
-  assert.match(plugin, /if \(cmd\.type === "autocomplete"\)/);
-  assert.match(plugin, /if \(cmd\.type === "jump"\)/);
-  assert.match(plugin, /phoenix\.gateway\.typingStart/);
-  assert.match(plugin, /phoenix\.gateway\.messageReactionAdd/);
-  assert.match(renderer, /id="jump-chat-btn"|jumpChat: byId\('jump-chat-btn'\)/);
-  assert.match(html, /id="min-btn"/);
-  assert.match(html, /id="typing"/);
-  assert.match(html, /id="mention-popup"/);
+  assert.doesNotMatch(bridge.slice(0, bridge.indexOf("const api")), /channelId|channel_id/);
 });
 
-test("reply is wired from renderer through preload to Discord message_reference", () => {
-  assert.match(html, /id="reply-banner"/);
-  assert.match(html, /id="reply-cancel-btn"/);
-  assert.match(renderer, /ui\.replyTo = \{/);
+test("Rust helper hardens localhost bridge, body limits, input validation, and removes debug eval routes", () => {
+  for (const route of ["/health", "/windows", "/open", "/state", "/send-result", "/autocomplete-result", "/emoji-result", "/close", "/close-all", "/commands"]) {
+    assert.ok(rust.includes(`"${route}"`), "missing bridge route " + route);
+  }
+  for (const removed of ["/debug/eval", "/debug/screenshot", "/debug/mouse", "/debug/topmost", "/debug/state", "/debug/bounds"]) {
+    assert.ok(!rust.includes(removed), "debug route should not exist: " + removed);
+  }
+  assert.doesNotMatch(rust, /executeJavaScript|webContents\.sendInputEvent|capturePage|MINICHAT_HELPER_DEBUG/);
+  assert.match(rust, /const HOST: &str = "127\.0\.0\.1";/);
+  assert.match(rust, /const MAX_BODY: usize = 4 \* 1024 \* 1024;/);
+  assert.match(rust, /const MAX_QUEUE: usize = 512;/);
+  assert.match(rust, /const MAX_TEXT_BYTES: usize = 32 \* 1024;/);
+  assert.match(rust, /fn token_matches\(expected: &str, received: &str\) -> bool/);
+  assert.match(rust, /expected\.as_bytes\(\)\.ct_eq\(received\.as_bytes\(\)\)/);
+  assert.match(rust, /fn host_allowed\(host: Option<&str>, port: u16\) -> bool/);
+  assert.match(rust, /"forbidden_host"/);
+  assert.match(rust, /fn valid_channel_id\(value: &str\) -> bool/);
+  assert.match(rust, /fn valid_snowflake\(value: &str\) -> bool/);
+  assert.match(rust, /fn valid_request_id\(value: &str\) -> bool/);
+  assert.match(rust, /fn read_body\(request: &mut Request\)/);
+  assert.match(rust, /"body_too_large"/);
+  assert.match(rust, /body_must_be_object/);
+  assert.match(rust, /fn sanitize_query\(query: &str\) -> String/);
+  assert.match(rust, /fn enqueue\(data: &mut Data, value: Value\) -> bool/);
+  assert.match(rust, /if data\.queue\.len\(\) >= MAX_QUEUE/);
+  assert.match(rust, /devtools\(false\)/);
+  assert.match(rust, /browser_extensions_enabled\(false\)/);
+  assert.match(rust, /zoom_hotkeys_enabled\(false\)/);
+  assert.match(rust, /WebviewUrl::App\("index\.html"\.into\(\)\)/);
+  assert.match(rust, /\.on_navigation\(\|url\|/);
+  assert.match(rust, /url\.host_str\(\) == Some\("tauri\.localhost"\)/);
+  assert.match(rust, /\.on_new_window\(\|_, _\| tauri::webview::NewWindowResponse::Deny\)/);
+  assert.match(rust, /\.on_download\(\|_, _\| false\)/);
+  assert.match(rust, /\.data_directory\(shared\.config\.data_dir\.join\("WebView2"\)\)/);
+  assert.match(rust, /\.incognito\(|\.data_directory\(/);
+  assert.match(rust, /matches!\(parsed\.scheme\(\), "http" \| "https"\)/);
+  assert.match(rust, /ShellExecuteW/);
+  assert.doesNotMatch(rust, /std::process::Command|Command::new|eval\(|\.execute\(/);
+});
+
+test("reply path remains wired from renderer through Tauri bridge and Rust to message_reference", () => {
   assert.match(renderer, /title: 'Reply'/);
+  assert.match(renderer, /ui\.replyTo = \{/);
   assert.match(renderer, /api\.send\(text, requestId, replyToMessageId\)/);
+  assert.match(bridge, /send: \(text, requestId, replyToMessageId\) => invoke\('mini_send', \{\s*text,\s*requestId,\s*replyToMessageId: replyToMessageId \|\| '',\s*\}\)/);
+  assert.match(rust, /"type": "send",\s*"channelId": channel, "text": text,\s*"replyToMessageId": reply_to_message_id, "requestId": request_id/);
+  assert.match(rust, /if !reply_to_message_id\.is_empty\(\) && !valid_snowflake\(&reply_to_message_id\)/);
+  assert.match(plugin, /payload\.message_reference = \{ message_id: replyToMessageId, fail_if_not_exists: false \};/);
   assert.match(renderer, /Reply sent/);
-  assert.match(preload, /send: \(text, requestId, replyToMessageId\) => ipcRenderer\.send\('mini:send', \{ text, requestId, replyToMessageId: replyToMessageId \|\| '' \}\)/);
-  const sendBlock = main.slice(main.indexOf("ipcMain.on('mini:send'"), main.indexOf("ipcMain.on('mini:refresh'"));
-  assert.match(sendBlock, /const replyToMessageId = typeof payload\.replyToMessageId === 'string'/);
-  assert.match(sendBlock, /queue\.push\(\{ type: 'send', channelId, text, replyToMessageId, requestId/);
-  assert.match(plugin, /payload\.message_reference = \{ message_id: replyToMessageId, fail_if_not_exists: false \}/);
-  assert.match(plugin, /if \(replyToMessageId && !\/\^\\d\{5,25\}\$\/\.test\(replyToMessageId\)\)/);
-  assert.match(plugin, /avatarUrl: avatarUrlFor\(ref\.author\)/);
-  assert.match(renderer, /if \(message\.replyTo\) cls\.push\('has-reply'\)/);
-  assert.match(renderer, /if \(reply\) row\.append\(reply\)/);
-  assert.match(renderer, /class: 'reply-hook'/);
-  assert.match(renderer, /makeReplyAvatar\(replyTo\)/);
-  assert.match(style, /\.message\.has-reply > \.reply \{ grid-column: 1 \/ -1; \}/);
+  assert.match(renderer, /replying to @/i);
+  assert.match(style, /\.message\.has-reply \{ display: grid; grid-template-columns: 40px minmax\(0, 1fr\);/);
+  assert.match(style, /\.reply \{ grid-column: 1 \/ -1;/);
 });
 
-test("message hover shows one quick reaction, joy_cat, instead of the old picker", () => {
+test("quick reaction, Discord emoji picker, and display zoom remain present in the Rust build", () => {
   assert.match(renderer, /const QUICK_REACTION = '😹'/);
-  assert.match(renderer, /class: 'quick-react' \+ \(mineQuick \? ' active' : ''\)/);
   assert.match(renderer, /function quickReact\(messageId\)/);
   assert.match(renderer, /sendReaction\(messageId, QUICK_REACTION\)/);
-  assert.match(renderer, /reaction\.emojiName === emojiName/);
   assert.doesNotMatch(renderer, /REACTION_PRESETS|toggleReactionPicker|chooseReaction|reactionPickerFor/);
   assert.doesNotMatch(html, /reaction-picker/);
-  assert.doesNotMatch(html, /smile/);
-});
-
-test("display zoom has two titlebar buttons, scales web contents only, and persists the level", () => {
-  assert.match(html, /id="zoom-out-btn"/);
-  assert.match(html, /id="zoom-in-btn"/);
-  for (const api of ["zoomIn", "zoomOut", "getZoom", "onZoomChanged"]) {
-    assert.ok(preload.includes(api + ":"), "preload missing " + api);
-  }
-  assert.match(main, /const ZOOM_STEPS = \[0\.8, 0\.9, 1\.0, 1\.1, 1\.25, 1\.5\]/);
-  assert.match(main, /const prefsPath = path\.join\(dataDir, 'preferences\.json'\)/);
-  assert.match(main, /win\.webContents\.setZoomFactor\(zoomFactor\(\)\)/);
-  assert.match(main, /ipcMain\.on\('mini:zoom-in'/);
-  assert.match(main, /ipcMain\.on\('mini:zoom-out'/);
-  assert.match(main, /ipcMain\.handle\('mini:get-zoom'/);
-  assert.match(main, /loadPreferences\(\);/);
-  assert.match(main, /win\.webContents\.send\('zoom-changed', info\)/);
-  assert.match(renderer, /function applyZoomInfo\(info, announce\)/);
-  assert.match(renderer, /els\.zoomOut\.disabled = atMin/);
-  assert.match(renderer, /api\.zoomOut\(\)/);
-  assert.match(renderer, /api\.zoomIn\(\)/);
-  assert.match(renderer, /api\.onZoomChanged\(\(info\) => applyZoomInfo\(info, true\)\)/);
-  assert.match(renderer, /\.then\(\(\) => api\.getZoom\(\)\)/);
-  assert.match(style, /\.icon-btn:disabled \{ opacity: 0\.32; cursor: default; \}/);
-});
-
-test("renderer is isolated from Node and only talks through the narrow preload bridge", () => {
-  assert.match(main, /contextIsolation: true/);
-  assert.match(main, /nodeIntegration: false/);
-  assert.match(main, /preload: path\.join\(__dirname, 'preload\.js'\)/);
-  assert.match(preload, /contextBridge\.exposeInMainWorld\('minichat'/);
-  for (const api of ["getState", "send", "refresh", "close", "minimize", "jump", "react", "edit", "remove", "typing", "autocomplete", "openExternal", "onState", "onSendResult", "onAutocompleteResult"]) {
-    assert.ok(preload.includes(api + ":"), "preload missing " + api);
-  }
-  assert.match(html, /Content-Security-Policy/);
-  assert.match(html, /script-src 'self'/);
-  assert.match(html, /connect-src 'none'/);
-  assert.doesNotMatch(renderer, /\brequire\(/);
-  assert.doesNotMatch(renderer, /\beval\(/);
-});
-
-test("renderer keeps the draft while pending, clears on success, and reports errors", () => {
-  assert.match(renderer, /ui\.pending = \{ requestId, text: rawText, sentText: text, replyToMessageId \}/);
-  assert.match(renderer, /api\.send\(text, requestId, replyToMessageId\)/);
-  assert.match(renderer, /if \(result\.ok === true\) \{/);
-  assert.match(renderer, /if \(els\.input\.value === was\.text\) \{/);
-  assert.match(renderer, /showStatus\(result\.error \|\| 'Failed to send message\.', 'error'\)/);
-  assert.match(renderer, /event\.key === 'Enter' && !event\.shiftKey/);
-  assert.match(renderer, /MAX_CHARS = 2000/);
-});
-
-test("Discord emoji picker is searchable, has a bundled standard catalog, and loads server emojis through the bridge", () => {
-  const emojiData = fs.readFileSync(path.join(root, "companion", "app", "discord-emojis.js"), "utf8");
+  assert.doesNotMatch(style, /\.reaction-picker/);
   assert.match(html, /id="emoji-picker"/);
   assert.match(html, /id="emoji-search"/);
-  assert.match(html, /id="emoji-picker-close"/);
   assert.match(html, /src="discord-emojis\.js"/);
-  assert.match(emojiData, /iamcal\/emoji-data/);
-  assert.match(emojiData, /"c":"😹","n":"joy_cat"/);
-  assert.ok((emojiData.match(/"n":/g) || []).length > 1500, "standard emoji catalog should be substantial");
   assert.match(renderer, /title: 'Choose a Discord emoji'/);
   assert.match(renderer, /function openEmojiPicker\(messageId\)/);
   assert.match(renderer, /function renderEmojiPicker\(\)/);
   assert.match(renderer, /function chooseEmojiReaction\(entry\)/);
   assert.match(renderer, /api\.listEmojis\(requestId\)/);
   assert.match(renderer, /api\.onEmojiResult\(onEmojiResult\)/);
+  assert.match(bridge, /listEmojis: \(requestId\) => invoke\('mini_list_emojis', \{ requestId \}\)/);
+  assert.match(rust, /"type": "emojis", "channelId": channel, "requestId": request_id/);
+  assert.match(rust, /"emoji-result"/);
   assert.match(renderer, /window\.MiniEmojiData/);
   assert.match(renderer, /Server emojis/);
   assert.match(renderer, /No emojis match/);
   assert.match(renderer, /title: ':' \+ entry\.name \+ ':', 'aria-label': ':' \+ entry\.name \+ ':'.*\r?\n\s+text: entry\.char,/);
-  assert.match(preload, /listEmojis: \(requestId\) => ipcRenderer\.send\('mini:list-emojis', \{ requestId \}\)/);
-  assert.match(preload, /onEmojiResult: \(callback\)/);
-  assert.match(main, /url\.pathname === '\/emoji-result'/);
-  assert.match(main, /ipcMain\.on\('mini:list-emojis'/);
-  const sendBlock = main.slice(main.indexOf("ipcMain.on('mini:list-emojis'"), main.indexOf("ipcMain.on('mini:open-external'"));
-  assert.match(sendBlock, /queue\.push\(\{ type: 'emojis', channelId, requestId, ts: Date\.now\(\) \}\)/);
-  assert.match(plugin, /if \(cmd\.type === "emojis"\)/);
-  assert.match(plugin, /async function handleEmojiList\(cmd\)/);
-  assert.match(plugin, /FROM guild_emojis WHERE k = '00' \|\| \? LIMIT 1/);
-  assert.match(plugin, /async function emojiResult\(channelId, requestId, ok, items, error\)/);
+
+  assert.match(html, /id="zoom-out-btn"/);
+  assert.match(html, /id="zoom-in-btn"/);
+  for (const name of ["zoomIn", "zoomOut", "getZoom", "onZoomChanged"]) assert.ok(bridge.includes(name + ":"));
+  assert.match(rust, /const ZOOM_STEPS: \[f64; 6\] = \[0\.8, 0\.9, 1\.0, 1\.1, 1\.25, 1\.5\];/);
+  assert.match(rust, /fn change_zoom\(app: &AppHandle, shared: &Inner, delta: isize\) -> ZoomInfo/);
+  assert.match(rust, /window\.set_zoom\(factor\)/);
+  assert.match(rust, /"zoom-changed"/);
+  assert.match(renderer, /function applyZoomInfo\(info, announce\)/);
+  assert.match(renderer, /els\.zoomOut\.disabled = atMin/);
+  assert.match(style, /\.icon-btn:disabled \{ opacity: 0\.32; cursor: default; \}/);
 });
 
-test("packaging prunes unused Electron locale packs and keeps en-US", () => {
-  assert.match(companionPkg.scripts.package, /node \.\.\/scripts\/prune-dist\.cjs/);
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "minichat-prune-"));
-  try {
-    const locales = path.join(tmp, "locales");
-    fs.mkdirSync(locales);
-    for (const name of ["en-US.pak", "fr.pak", "de.pak"]) fs.writeFileSync(path.join(locales, name), name);
-    fs.writeFileSync(path.join(locales, "notes.txt"), "keep non-locale files");
-    const output = execFileSync(process.execPath, [path.join(root, "scripts", "prune-dist.cjs"), tmp], { encoding: "utf8" });
-    assert.deepEqual(fs.readdirSync(locales).sort(), ["en-US.pak", "notes.txt"]);
-    assert.match(output, /removed 2 unused locale packs/);
-    assert.match(output, /kept en-US\.pak/);
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
-  }
+test("bundled standard emoji catalog is large, licensed, and compact", () => {
+  assert.match(emojiData, /iamcal\/emoji-data/);
+  assert.match(emojiData, /"c":"😹","n":"joy_cat"/);
+  assert.ok((emojiData.match(/"n":/g) || []).length > 1500);
+  assert.equal((emojiData.match(/"n":/g) || []).length, 1914);
+  assert.equal(emojiData.includes('"a":[]'), false, "empty alias arrays should stay removed");
+  const notices = read("THIRD_PARTY_NOTICES.md");
+  assert.match(notices, /Copyright \(c\) 2013 Cal Henderson/);
+  assert.match(notices, /Tauri/);
+  assert.doesNotMatch(notices, /Electron Packager/);
 });
 
-test("active pop-out interface copy is English", () => {
-  for (const text of [html, renderer, main, plugin]) {
+test("all active interface copy and project documentation are English", () => {
+  for (const text of [html, renderer, rust, plugin, bridge]) {
     assert.doesNotMatch(text, /Memuat|Membalas|Menyimpan|Menghapus|Mengirim|Pesan terbaru|Tutup pop-out|Perkecil tampilan|Perbesar tampilan|Jumlah pesan|Selalu di atas|Gagal mengirim|Pesan terlalu panjang/);
   }
   for (const text of ["Loading channel...", "Open in Discord and close pop-out", "Reload messages", "Zoom out", "Zoom in", "Minimize window", "Close pop-out", "Cancel reply", "Write a message", "Send message (Enter)"]) {
@@ -229,13 +251,31 @@ test("active pop-out interface copy is English", () => {
   for (const text of ["Message count", "Always on top", "MiniChat window theme", "Failed to load:", "Message is too long."]) {
     assert.ok(plugin.includes(text), "missing English plugin copy: " + text);
   }
-  assert.ok(main.includes("Open pop-outs from the MiniChat button in Discord"));
+  assert.ok(rust.includes("Open pop-outs from the MiniChat button in Discord"));
   assert.match(renderer, /DateTimeFormat\('en-US'/);
+  for (const name of ["README.md", "EVIDENCE.md", "SECURITY.md", "THIRD_PARTY_NOTICES.md"]) {
+    assert.doesNotMatch(read(name), /\b(?:yang|dan|untuk|dengan|tidak|belum|sudah|adalah|dari|pada|dalam|untuk)\b/i, name + " has Indonesian text");
+  }
+  assert.equal(/[—]/.test(read("README.md") + read("EVIDENCE.md") + read("SECURITY.md") + read("THIRD_PARTY_NOTICES.md")), false);
 });
 
-test("repo files contain no em dash and no debug-only logging in plugin source", () => {
-  assert.doesNotMatch(plugin, /\u2014/);
-  assert.doesNotMatch(renderer, /\u2014/);
-  assert.doesNotMatch(plugin, /console\.(log|debug)\(/);
-  assert.match(plugin, /phoenix\.log\.warn\(/);
+test("renderer uses only the escaping markdown renderer or fixed SVG markup as HTML sinks", () => {
+  const markdown = read("helper", "app", "markdown.js");
+  assert.match(markdown, /escapeHtml/);
+  assert.match(markdown, /function sanitizeUrl|escapeHtml/);
+  const htmlKeys = [...renderer.matchAll(/\bhtml:\s*([^}]+)\}/g)].map((match) => match[1].trim());
+  assert.deepEqual(htmlKeys, ["renderMarkdown(embed.description)", "renderMarkdown(message.content)"]);
+  assert.match(renderer, /else if \(key === 'html'\) node\.innerHTML = value;/);
+  assert.match(renderer, /span\.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' \+ \(icons\[kind\] \|\| icons\.file\) \+ '<\/svg>';/);
+  assert.doesNotMatch(renderer, /insertAdjacentHTML|outerHTML\s*=|document\.write|eval\(|new Function/);
+  assert.match(renderer, /referrerPolicy = 'no-referrer'/);
+  assert.match(markdown, /rel="noopener noreferrer"/);
+});
+
+test("Rust unit tests cover boundary validation and persistence", () => {
+  const testCount = (rust.match(/#\[test\]/g) || []).length;
+  assert.ok(testCount >= 7, "expected at least 7 Rust unit tests");
+  for (const name of ["channel_ids_and_window_labels_are_strict", "token_check_is_exact", "zoom_steps_clamp_and_persist", "request_ids_message_ids_and_query_are_bounded", "json_body_validation_is_strict", "host_and_queue_limits_are_enforced", "saved_bounds_are_validated_and_clamped"]) {
+    assert.ok(rust.includes("fn " + name), "missing Rust unit test " + name);
+  }
 });
