@@ -200,7 +200,7 @@ npm test
   ```
   **7 Rust unit tests** cover channel/label validation, constant-time token match, zoom clamp/persistence, request/message/emoji/query validation, JSON body validation, Host allowlist and queue cap, and saved-bounds validation. Total: **58 checks**. Clippy and formatter must be installed for those two commands (`rustup component add clippy rustfmt`).
 
-GitHub Actions CI runs Node.js 22 and 24 contract checks plus a Rust job for fmt, clippy, unit tests and optimized build. Current status is on the repository Actions tab.
+GitHub Actions CI passed for release commit `9d6fd7e` (run 51607993096): Node.js 22 and 24 contract checks plus the Rust job for fmt, clippy with warnings denied, unit tests and optimized release build on Windows MSVC. The release target was also live-tested locally with the GNU build described above.
 
 ## Known limitations
 

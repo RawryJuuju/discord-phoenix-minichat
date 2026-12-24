@@ -21,7 +21,7 @@ Final normal helper after cleanup: version 3.0.0, runtime `rust-tauri-webview2`,
 - `cargo fmt --manifest-path helper/Cargo.toml -- --check`: clean.
 - `cargo clippy --manifest-path helper/Cargo.toml --all-targets --locked -- -D warnings`: clean.
 - RustSec: `cargo audit --file helper/Cargo.lock`, cargo-audit 0.23.0, advisory database loaded 1,691 advisories, scanned 423 lockfile dependencies: **0 vulnerabilities, exit 0**. Three `unmaintained` warnings: `zbus_names 4.3.5` (RUSTSEC-2026-0371), `zvariant 5.15.1` (RUSTSEC-2026-0370), `zvariant_derive 5.15.1` (RUSTSEC-2026-0372). `cargo tree --target x86_64-pc-windows-gnu -i zbus_names` and `... -i zvariant` report nothing to print, so these Unix/Linux desktop transitive crates are not in the Windows build graph. They remain recorded as non-Windows lockfile warnings rather than suppressed.
-- GitHub Actions workflow updated to run Node checks on Windows (22, 24) plus Rust fmt, clippy with `-D warnings`, unit tests and release build. Final CI result is on the repository Actions page and summarized in the final delivery.
+- GitHub Actions CI run **51607993096** for release commit `9d6fd7e`: **success** on windows-latest for `node (22)`, `node (24)`, and `rust` (fmt, clippy with `-D warnings`, unit tests and optimized release build using stable MSVC).
 
 ## Live verification of the Rust renderer bridge
 
