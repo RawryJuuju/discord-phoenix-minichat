@@ -181,7 +181,7 @@ test("Discord emoji picker is searchable, has a bundled standard catalog, and lo
   assert.match(renderer, /window\.MiniEmojiData/);
   assert.match(renderer, /Server emojis/);
   assert.match(renderer, /No emojis match/);
-  assert.match(renderer, /title: ':' \+ entry\.name \+ ':', 'aria-label': ':' \+ entry\.name \+ ':'.*\n\s+text: entry\.char,/);
+  assert.match(renderer, /title: ':' \+ entry\.name \+ ':', 'aria-label': ':' \+ entry\.name \+ ':'.*\r?\n\s+text: entry\.char,/);
   assert.match(preload, /listEmojis: \(requestId\) => ipcRenderer\.send\('mini:list-emojis', \{ requestId \}\)/);
   assert.match(preload, /onEmojiResult: \(callback\)/);
   assert.match(main, /url\.pathname === '\/emoji-result'/);
