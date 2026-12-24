@@ -3,7 +3,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
+const { execFileSync } = require("node:child_process");
 
 const root = path.join(__dirname, "..");
 const plugin = fs.readFileSync(path.join(root, "src", "MiniChat.js"), "utf8");
@@ -16,9 +18,12 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"))
 const companionPkg = JSON.parse(fs.readFileSync(path.join(root, "companion", "package.json"), "utf8"));
 
 test("plugin and helper share the same version, port, and loopback bridge token", () => {
-  assert.equal(pkg.version, "2.5.0");
-  assert.equal(companionPkg.version, "2.5.0");
-  assert.match(plugin, /@version 2\.5\.0/);
+  assert.equal(pkg.version, "2.5.1");
+  assert.equal(companionPkg.version, "2.5.1");
+  assert.equal(pkg.author, "RawryJuuju");
+  assert.equal(companionPkg.author, "RawryJuuju");
+  assert.match(plugin, /@author RawryJuuju/);
+  assert.match(plugin, /@version 2\.5\.1/);
   assert.match(plugin, /HELPER_BASE = "http:\/\/127\.0\.0\.1:37821"/);
   assert.match(main, /PORT = Number\(process\.env\.MINICHAT_HELPER_PORT \|\| 37821\)/);
   const pluginToken = plugin.match(/HELPER_TOKEN = "([^"]+)"/)[1];
@@ -192,6 +197,23 @@ test("Discord emoji picker is searchable, has a bundled standard catalog, and lo
   assert.match(plugin, /async function handleEmojiList\(cmd\)/);
   assert.match(plugin, /FROM guild_emojis WHERE k = '00' \|\| \? LIMIT 1/);
   assert.match(plugin, /async function emojiResult\(channelId, requestId, ok, items, error\)/);
+});
+
+test("packaging prunes unused Electron locale packs and keeps en-US", () => {
+  assert.match(companionPkg.scripts.package, /node \.\.\/scripts\/prune-dist\.cjs/);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "minichat-prune-"));
+  try {
+    const locales = path.join(tmp, "locales");
+    fs.mkdirSync(locales);
+    for (const name of ["en-US.pak", "fr.pak", "de.pak"]) fs.writeFileSync(path.join(locales, name), name);
+    fs.writeFileSync(path.join(locales, "notes.txt"), "keep non-locale files");
+    const output = execFileSync(process.execPath, [path.join(root, "scripts", "prune-dist.cjs"), tmp], { encoding: "utf8" });
+    assert.deepEqual(fs.readdirSync(locales).sort(), ["en-US.pak", "notes.txt"]);
+    assert.match(output, /removed 2 unused locale packs/);
+    assert.match(output, /kept en-US\.pak/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test("active pop-out interface copy is English", () => {

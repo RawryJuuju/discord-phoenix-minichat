@@ -51,8 +51,8 @@
     );
 
     // Channel and role mentions left over after the plugin resolved user mentions.
-    text = text.replace(/&lt;#(\d+)&gt;/g, (_m, _id) => put('<span class="mention">#channel</span>'));
-    text = text.replace(/&lt;@&amp;(\d+)&gt;/g, (_m, _id) => put('<span class="mention">@role</span>'));
+    text = text.replace(/&lt;#(\d+)&gt;/g, () => put('<span class="mention">#channel</span>'));
+    text = text.replace(/&lt;@&amp;(\d+)&gt;/g, () => put('<span class="mention">@role</span>'));
 
     // Bare URLs.
     text = text.replace(/https?:\/\/[^\s<]+/g, (url) => {

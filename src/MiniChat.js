@@ -1,6 +1,6 @@
 // @description Pop out any channel or DM into separate always-on-top MiniChat windows. Multiple pop-outs can stay open at once.
-// @version 2.5.0
-// @author Juujuarch
+// @version 2.5.1
+// @author RawryJuuju
 // @platform desktop
 // @permissions gateway discord http
 // @min-sunbird 2026.12.21.2130-8e0c24c29

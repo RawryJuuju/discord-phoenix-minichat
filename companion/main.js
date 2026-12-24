@@ -10,7 +10,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const VERSION = '2.5.0';
+const VERSION = '2.5.1';
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.MINICHAT_HELPER_PORT || 37821);
 const TOKEN = process.env.MINICHAT_HELPER_TOKEN || 'mc2_local_7f3a9d5e4b1c8a62';

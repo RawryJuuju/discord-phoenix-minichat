@@ -4,7 +4,7 @@ MiniChat gives Discord Phoenix more than one chat surface at a time. Click **Min
 
 Built for **Discord Phoenix (Rust)** running through **Sunbird**, with a tiny local Electron helper. Tested on Windows x64 with Sunbird 0.8.7 (prerelease).
 
-**Version 2.5.0** | **53 automated tests passing** | [MIT License](LICENSE)
+**Version 2.5.1** | **54 automated tests passing** | [MIT License](LICENSE) | Author: RawryJuuju
 
 ## Features
 
@@ -54,7 +54,7 @@ MiniChat does not ask for or store Discord credentials. The helper token is a lo
 - Windows 10 or 11, x64.
 - Discord Phoenix with Sunbird plugin loader. Developed and verified against Sunbird 0.8.7 and loader `2026.12.23.1730-8c0f8bf4c-pre.1798047049`.
 - Node.js and npm for tests and building the helper (developed with Node 24, Electron 45.8.2, Electron Packager 20.3.1).
-- The plugin and helper must be the same MiniChat version (currently 2.5.0).
+- The plugin and helper must be the same MiniChat version (currently 2.5.1).
 
 ## Build and install from source
 
@@ -78,7 +78,7 @@ npm ci
 npm run package
 ```
 
-The unpacked app is written to `companion\dist\MiniChatHelper-win32-x64`. Install it in your user profile and start it:
+The unpacked app is written to `companion\dist\MiniChatHelper-win32-x64`. The packaging step runs `scripts/prune-dist.cjs`, which removes the Electron locale packs other than `en-US.pak` because the interface is English only. Install it in your user profile and start it:
 
 ```powershell
 $appDir = Join-Path $env:LOCALAPPDATA 'MiniChatHelper\app'
@@ -153,14 +153,41 @@ npm run check
 npm test
 ```
 
-- `npm test`: **53 tests passing** in Node's built-in test runner.
+- `npm test`: **54 tests passing** in Node's built-in test runner. Tests need only Node.js; companion dependencies are not required.
   - 34 plugin tests: manifest and settings, open and multiple windows, message send, replies and reply validation, invalid input, helper unavailable and recovery, retry after Discord is not ready, typing, mention autocomplete, reactions including custom server emoji, edit, delete, jump, refresh and trickle updates.
   - 6 markdown and HTML sanitization tests.
-  - 13 helper contract tests: preload API and channel isolation, close and restart handling, always-on-top, reply layout, single quick reaction, display zoom buttons and persistence, Discord emoji picker wiring, bundled catalog size, and English UI copy checks.
-- `npm run check`: syntax check for the plugin, main process, preload, renderer, markdown renderer and bundled emoji catalog.
+  - 14 helper contract tests: preload API and channel isolation, close and restart handling, always-on-top, reply layout, single quick reaction, display zoom buttons and persistence, Discord emoji picker wiring, bundled catalog size, English UI copy, author metadata, and packaging locale pruning.
+- `npm run check`: syntax check for the plugin, main process, preload, renderer, markdown renderer, bundled emoji catalog and packaging prune script.
+- CI runs the same checks on Windows with Node.js 22 and 24; no secrets or live Discord credentials are needed.
 - The test harness uses a fake Phoenix host, in-memory helper bridge, fake Discord HTTP responses, fake guild emojis and fake members. It does not touch your Discord account.
 
 Live verification for 2.5.0 was done on Windows in a test server: opened a pop-out from the channel header, sent a temporary message, opened the picker, saw both standard categories and the server's custom emoji, selected standard 🔥 and custom `:1_:` reactions, saw both appear with `me=true`, captured the picker, removed both reactions through the reaction chips, then deleted the temporary message. The helper restarted normally afterward and reported zero open windows. Zoom was also verified live: changing 100% to 110% moved `devicePixelRatio` from 1 to 1.1 and CSS width from 390 to 355 while the OS bounds stayed 390 x 583. See [EVIDENCE.md](EVIDENCE.md) for the detailed verification record.
+
+Version 2.5.1 is a cleanup release. The packaged helper was launched normally after rebuilding, opened one pop-out through the Discord header, returned resource data, closed the pop-out cleanly and finished with zero open windows. The full emoji and reply flows were not repeated live in 2.5.1 because their code paths were unchanged and covered by the 54 automated tests; the detailed live picker pass below belongs to 2.5.0. Automated checks and source-only tests passed after removing local build output and dev dependencies.
+
+## Resource usage
+
+Measured on 24 December 2026 with the installed packaged helper 2.5.1 on Windows x64, Electron 45.8.2, with Discord open in a regular text channel using the default 50-message window. Values are approximate and fluctuate with GPU drivers, open media and chat activity. Memory was sampled after a settle period, CPU over a 15-second idle window.
+
+| State | Processes | Working set | Private commit | CPU |
+| --- | ---: | ---: | ---: | ---: |
+| Helper idle, no pop-outs | 3 | 133.0 MB | 64.3 MB | 0.10% of one core |
+| One pop-out open | 4 | 339.1 MB | 210.0 MB | 1.14% of one core |
+
+For the one-window state, Windows Task Manager's Memory-style private working set totaled **117.7 MB**. That is usually the number users compare against in Task Manager. The larger 339.1 MB figure is total working set including shared pages; 210.0 MB is private committed memory. Some shared pages can appear in more than one process row.
+
+One-window breakdown:
+
+| Process | Working set | Private commit |
+| --- | ---: | ---: |
+| Main helper | 95.8 MB | 33.1 MB |
+| GPU process | 97.4 MB | 114.9 MB |
+| Renderer, the chat window | 108.9 MB | 49.9 MB |
+| Utility / network process | 37.0 MB | 12.1 MB |
+
+An open pop-out therefore costs roughly **118 MB in Task Manager terms**, or about **206 MB more total working set than an idle helper** in this sample. Most of the cost is Electron's multi-process runtime rather than MiniChat's own code. Every additional pop-out adds another renderer process; a second window was not measured.
+
+Disk footprint after cleanup: installed helper about **309.7 MiB** (324.7 MB, down from 375.3 MB before locale pruning), plugin about **54 KiB**, and fresh helper runtime data about **1.4 MB**. The main 239 MB executable is the Electron runtime. The packaged locale pruning saves about 48.3 MB and does not affect the English interface.
 
 ## Known limitations
 
@@ -177,6 +204,7 @@ Live verification for 2.5.0 was done on Windows in a test server: opened a pop-o
 ```text
 .
 ├─ src/MiniChat.js             Sunbird plugin
+├─ scripts/prune-dist.cjs      Removes non-English Electron locale packs from packaged output
 ├─ companion/
 │  ├─ main.js                  Electron main process, bridge, zoom, persistence
 │  ├─ preload.js               Context bridge API
@@ -194,6 +222,7 @@ Live verification for 2.5.0 was done on Windows in a test server: opened a pop-o
 
 ## Version history
 
+- **2.5.1**: Author set to RawryJuuju. Dead legacy reaction-picker CSS, an unused packaged icon, and unused placeholder callback arguments were removed. Empty alias arrays were dropped from the bundled emoji catalog, and packaging now removes 54 unused non-English Electron locale packs. No chat feature behavior changed. Added resource usage measurements and 54th automated test.
 - **2.5.0**: English interface and docs. Searchable Discord emoji picker with 1,914 standard emojis, server custom emojis from Phoenix cache, recent emojis and optional quick 😹. New `mini:list-emojis` bridge and `emoji-result` helper endpoint.
 - **2.4.0**: Display zoom buttons in the title bar, six levels, persisted preference, no window resizing.
 - **2.3.0**: Reply preview layout above the message header with a small avatar and hook; single quick 😹 reaction.
