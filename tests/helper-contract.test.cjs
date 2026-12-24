@@ -20,16 +20,16 @@ const capability = JSON.parse(read("helper", "capabilities", "default.json"));
 const cargo = read("helper", "Cargo.toml");
 const cargoLock = read("helper", "Cargo.lock");
 
-test("plugin and Rust helper share version 3.2.0, author, port and loopback token", () => {
-  assert.equal(pkg.version, "3.2.0");
+test("plugin and Rust helper share version 3.3.0, author, port and loopback token", () => {
+  assert.equal(pkg.version, "3.3.0");
   assert.equal(pkg.author, "RawryJuuju");
   assert.equal(pkg.license, "MIT");
   assert.equal(pkg.repository.url, "git+https://github.com/RawryJuuju/discord-phoenix-minichat.git");
-  assert.equal(tauri.version, "3.2.0");
+  assert.equal(tauri.version, "3.3.0");
   assert.match(cargo, /^name = "minichat-helper"$/m);
-  assert.match(cargo, /^version = "3\.2\.0"$/m);
+  assert.match(cargo, /^version = "3\.3\.0"$/m);
   assert.match(cargo, /^authors = \["RawryJuuju"\]$/m);
-  assert.match(plugin, /@version 3\.2\.0/);
+  assert.match(plugin, /@version 3\.3\.0/);
   assert.match(plugin, /@author RawryJuuju/);
   assert.match(plugin, /@permissions gateway discord http/);
   assert.match(plugin, /HELPER_BASE = "http:\/\/127\.0\.0\.1:37821"/);
@@ -213,22 +213,32 @@ test("reply path remains wired from renderer through Tauri bridge and Rust to me
   assert.match(style, /\.reply \{ grid-column: 1 \/ -1;/);
 });
 
-test("replies that target the current user use the native mentioned row tint without coloring other replies", () => {
+test("reply-only tint and direct @mention highlight use separate native styles", () => {
   assert.match(plugin, /authorId: ref\.author && typeof ref\.author\.id === "string" \? ref\.author\.id : "",/);
+  assert.match(plugin, /function messageMentionsSelf\(message\)/);
+  assert.match(plugin, /if \(messageMentionsSelf\(message\)\) out\.mentionsMe = true;/);
   assert.match(renderer, /function isReplyToMe\(message\)/);
+  assert.match(renderer, /function isMentioningMe\(message\)/);
+  assert.match(renderer, /message\.mentionsMe === true/);
   assert.match(renderer, /message\.replyTo\.authorId === ui\.data\.selfId/);
-  assert.match(renderer, /if \(isReplyToMe\(message\)\) cls\.push\('reply-to-me'\);/);
+  assert.match(renderer, /if \(isMentioningMe\(message\)\) cls\.push\('mentions-me'\);\s*else if \(isReplyToMe\(message\)\) cls\.push\('reply-to-me'\);/);
   assert.match(style, /--mentioned-bg: #dedaec;/);
   assert.match(style, /--mentioned-bg: rgba\(240, 178, 50, 0\.09\);/);
   assert.match(style, /--mentioned-hover: #d5d0e6;/);
+  assert.match(style, /--mention-highlight-bg: #f5e7b0;/);
+  assert.match(style, /--mention-highlight-hover: #f0dc93;/);
+  assert.match(style, /--mention-highlight-bg: rgba\(240, 178, 50, 0\.16\);/);
+  assert.match(style, /--mention-highlight-accent: #f0b232;/);
   assert.match(style, /\.message\.reply-to-me \{ background: var\(--mentioned-bg\); \}/);
   assert.match(style, /\.message\.reply-to-me:hover, \.message\.reply-to-me:focus-within \{ background: var\(--mentioned-hover\); \}/);
+  assert.match(style, /\.message\.mentions-me \{ background: var\(--mention-highlight-bg\); box-shadow: inset 4px 0 0 var\(--mention-highlight-accent\); \}/);
+  assert.match(style, /\.message\.mentions-me:hover, \.message\.mentions-me:focus-within \{ background: var\(--mention-highlight-hover\); \}/);
   assert.doesNotMatch(style, /reply-me-bg|reply-me-accent|reply-me-text|reply-mention-bg/);
   assert.doesNotMatch(style, /\.message\.reply-to-me[^{}]*\{[^{}]*box-shadow/);
   assert.doesNotMatch(renderer, /message\.replyTo\.authorName ===|replyTo\.authorName === ui\.data/);
 });
 
-test("Discord-native chat styling covers lavender light palette, role colors, server tags, and reply connectors", () => {
+test("Discord-native chat styling keeps lavender palette and role colors, removes server tags, and renders reply emoji safely", () => {
   assert.match(style, /--bg: #dcdffb;/);
   assert.match(style, /--bg: #313338;/);
   assert.match(style, /--text: #19191d;/);
@@ -241,22 +251,19 @@ test("Discord-native chat styling covers lavender light palette, role colors, se
   assert.match(style, /color: var\(--author-color, var\(--author-default\)\);/);
   assert.match(style, /\.msg-content \{ font-size: 15px; line-height: 1\.375;/);
   assert.match(style, /\.message\.has-reply \{ display: grid; grid-template-columns: 40px minmax\(0, 1fr\);/);
-  assert.match(style, /\.reply \{ grid-column: 1 \/ -1; display: flex;/);
+  assert.match(style, /\.reply \{\s*grid-column: 1 \/ -1; display: flex;/);
   assert.match(style, /\.reply-hook \{\s*flex: 0 0 26px; width: 26px; height: 23px;/);
   assert.match(style, /border-top: 2px solid var\(--reply-line\); border-right: 2px solid var\(--reply-line\);/);
   assert.match(style, /border-top-right-radius: 10px;/);
   assert.match(style, /\.reply-author \{ font-weight: 500; color: var\(--author-color, var\(--author-default\)\); white-space: nowrap; \}/);
   assert.match(style, /\.reply-snippet \{ color: var\(--reply-snippet\); font-weight: 500;/);
-  assert.match(style, /\.guild-tag-icon \{\s*flex: 0 0 13px; width: 13px; height: 13px; border-radius: 3px;/);
-  assert.match(style, /--guild-tag-bg: #4a4a55;/);
-  assert.match(style, /--guild-tag-bg: #42465a;/);
+  assert.match(style, /\.reply-snippet \.emoji \{ width: 18px; height: 18px; vertical-align: -4px;/);
   assert.match(style, /--composer-bg: #e9ebff;/);
   assert.match(style, /font-family: var\(--font\);/);
   assert.match(style, /\.theme-light \{[\s\S]*?--bg: #dcdffb;[\s\S]*?--mentioned-bg: #dedaec;/);
   assert.match(style, /\.theme-dark \{[\s\S]*?--bg: #313338;[\s\S]*?--mentioned-bg: rgba\(240, 178, 50, 0\.09\);/);
   assert.match(plugin, /function roleColorMap\(roles\)/);
   assert.match(plugin, /function memberRoleColor\(message, session\)/);
-  assert.match(plugin, /function primaryGuildTag\(author\)/);
   assert.match(plugin, /async function ensureGuildRoles\(session\)/);
   assert.match(plugin, /FROM guilds WHERE k = '0' \|\| \? LIMIT 1/);
   assert.match(plugin, /async function ensureMemberRoles\(session, messages\)/);
@@ -267,13 +274,28 @@ test("Discord-native chat styling covers lavender light palette, role colors, se
   assert.match(plugin, /session\.memberRoles\[message\.author\.id\] \|\| \[\]/);
   assert.match(plugin, /if \(color\) reply\.authorColor = color;/);
   assert.match(plugin, /if \(authorColor\) normalizedAuthor\.color = authorColor;/);
-  assert.match(plugin, /if \(guildTag\) normalizedAuthor\.guildTag = guildTag;/);
-  assert.match(renderer, /function guildTagNode\(guildTag\)/);
-  assert.match(renderer, /const tag = guildTagNode\(message\.author && message\.author\.guildTag\);/);
-  assert.match(renderer, /const tag = guildTagNode\(replyTo\.guildTag\);/);
   assert.match(renderer, /isHexColor\(replyTo\.authorColor\)/);
   assert.match(renderer, /isHexColor\(message\.author\.color\)/);
   assert.doesNotMatch(renderer, /authorName ===|author\.name.*color|color.*author\.name/);
+  // Server tag pills were removed on request; only the role color stays.
+  assert.doesNotMatch(style, /guild-tag|--guild-tag/);
+  assert.doesNotMatch(renderer, /guildTag|guild-tag|svgIcon\('guild'\)/);
+  assert.doesNotMatch(plugin, /primaryGuildTag|guildTag|primary_guild/);
+  assert.match(renderer, /if \(snippet\) line\.append\(h\('span', \{ class: 'reply-snippet', html: renderMarkdown\(snippet\) \}\)\);/);
+});
+
+test("clicking a reply preview jumps to the original message in the loaded window", () => {
+  assert.match(plugin, /messageId: typeof ref\.id === "string" \? ref\.id : \(message\.message_reference/);
+  assert.match(plugin, /function truncateReplySnippet\(content, max\)/);
+  assert.match(plugin, /var token = \/\^<a\?:\[A-Za-z0-9_~\]\{1,32\}:\\d\{1,24\}>\//);
+  assert.match(plugin, /if \(content\) return truncateReplySnippet\(content, 100\);/);
+  assert.match(renderer, /function jumpToRepliedMessage\(messageId\)/);
+  assert.match(renderer, /h\('button', \{\s*type: 'button',\s*class: 'reply',\s*title: targetId \? 'Jump to replied message' : 'Reply preview',\s*dataset: \{ replyToId: targetId \},\s*onClick: \(\) => jumpToRepliedMessage\(targetId\),/);
+  assert.match(renderer, /target\.scrollIntoView\(\{ block: 'center', behavior: reduceMotion \? 'auto' : 'smooth' \}\);/);
+  assert.match(renderer, /target\.classList\.add\('reply-jump-target'\);/);
+  assert.match(renderer, /showStatus\('Replied message is outside the loaded history\.', 'error', 2800\);/);
+  assert.match(style, /\.message\.reply-jump-target \{ animation: reply-target-flash 1\.7s ease-out; \}/);
+  assert.match(style, /\.reply:hover \.reply-author \{ text-decoration: underline;/);
 });
 
 test("quick reaction, Discord emoji picker, and display zoom remain present in the Rust build", () => {
@@ -351,7 +373,7 @@ test("renderer uses only the escaping markdown renderer or fixed SVG markup as H
   assert.match(markdown, /escapeHtml/);
   assert.match(markdown, /function sanitizeUrl|escapeHtml/);
   const htmlKeys = [...renderer.matchAll(/\bhtml:\s*([^}]+)\}/g)].map((match) => match[1].trim());
-  assert.deepEqual(htmlKeys, ["renderMarkdown(embed.description)", "renderMarkdown(message.content)"]);
+  assert.deepEqual(htmlKeys, ["renderMarkdown(embed.description)", "renderMarkdown(snippet)", "renderMarkdown(message.content)"]);
   assert.match(renderer, /else if \(key === 'html'\) node\.innerHTML = value;/);
   assert.match(renderer, /span\.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' \+ \(icons\[kind\] \|\| icons\.file\) \+ '<\/svg>';/);
   assert.doesNotMatch(renderer, /insertAdjacentHTML|outerHTML\s*=|document\.write|eval\(|new Function/);

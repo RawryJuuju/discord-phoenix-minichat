@@ -31,7 +31,7 @@ function iso(minute) {
 }
 
 test("manifest, header button, and settings are registered with pop-out defaults", async (t) => {
-  assert.match(SRC, /@version 3\.2\.0/);
+  assert.match(SRC, /@version 3\.3\.0/);
   assert.match(SRC, /@permissions gateway discord http/);
   assert.doesNotMatch(SRC, /console\.log/);
   const host = createHost();
@@ -130,7 +130,7 @@ test("normalization handles mentions, replies, attachments, embeds, stickers, po
 
   const m2 = state.messages[1];
   assert.equal(m2.content, "balasan @Dewi");
-  assert.deepEqual(m2.replyTo, { authorId: "r1", authorName: "Rina", avatarUrl: "https://cdn.discordapp.com/embed/avatars/0.png", snippet: "original message" });
+  assert.deepEqual(m2.replyTo, { messageId: "m1", authorId: "r1", authorName: "Rina", avatarUrl: "https://cdn.discordapp.com/embed/avatars/0.png", snippet: "original message" });
 
   const m4 = state.messages[2];
   assert.equal(m4.author.avatarUrl, "https://cdn.discordapp.com/avatars/u2/a_abc.gif?size=64");
@@ -155,7 +155,7 @@ test("normalization handles mentions, replies, attachments, embeds, stickers, po
   assert.equal(m4.replyTo, null);
 });
 
-test("author role colors, primary guild tags, and reply author decorations are enriched for the Discord-like header", async (t) => {
+test("author and reply role colors are enriched while server tags are intentionally not sent", async (t) => {
   const greenAuthor = { id: "a-green", username: "ambig", global_name: "Ambigu22", primary_guild: { tag: "EJV4", badge: "hash", identity_enabled: true, identity_guild_id: "g1" } };
   const host = createHost({
     guildRoles: {
@@ -184,17 +184,18 @@ test("author role colors, primary guild tags, and reply author decorations are e
   const state = await openChannel(host, "111");
   const [colored, plain, reply, explicitMember] = state.messages;
   assert.equal(colored.author.color, "#1db954");
-  assert.equal(colored.author.guildTag, "EJV4");
+  assert.equal(Object.prototype.hasOwnProperty.call(colored.author, "guildTag"), false);
   assert.equal(Object.prototype.hasOwnProperty.call(plain.author, "color"), false);
   assert.equal(Object.prototype.hasOwnProperty.call(plain.author, "guildTag"), false);
   assert.deepEqual(reply.replyTo, {
+    messageId: "c1",
     authorId: "a-green",
     authorName: "Ambigu22",
     avatarUrl: "https://cdn.discordapp.com/embed/avatars/0.png",
     snippet: "colored name",
     authorColor: "#1db954",
-    guildTag: "EJV4",
   });
+  assert.equal(Object.prototype.hasOwnProperty.call(reply.replyTo, "guildTag"), false);
   assert.equal(explicitMember.author.color, "#ff3344");
   const roleQuery = host.storeCalls.find((call) => /FROM guilds WHERE/i.test(call.query));
   assert.ok(roleQuery, "guild role query was not made");
@@ -204,6 +205,39 @@ test("author role colors, primary guild tags, and reply author decorations are e
   assert.ok(memberQuery, "cached member role lookup was not made when REST messages lacked member.roles");
   assert.match(memberQuery.query, /json_extract\(v,'\$\.user_id'\) IN \(\?,\?,\?\) LIMIT 3/);
   assert.deepEqual(JSON.parse(JSON.stringify(memberQuery.args)), ["g1", "a-green", "a-plain", "a2"]);
+});
+
+test("direct mentions of the current user are marked and reply snippets keep custom emoji tokens intact for the renderer", async (t) => {
+  const token = "<a:kekejang:850254267188379658>";
+  const host = createHost({
+    here: { userId: "5003" },
+    messagesByChannel: {
+      "111": [
+        raw({ id: "mention1", channel_id: "111", timestamp: iso(1), content: "hello <@5003>, check this", mentions: [{ id: "5003", username: "juuju", global_name: "Juuju" }] }),
+        raw({ id: "mention2", channel_id: "111", timestamp: iso(2), content: "ping <@!5003>", mentions: [] }),
+        raw({ id: "otherMention", channel_id: "111", timestamp: iso(3), content: "hello <@5004>", mentions: [{ id: "5004", username: "other", global_name: "Other" }] }),
+        raw({ id: "customEmoji", channel_id: "111", timestamp: iso(4), content: token }),
+        raw({ id: "replyEmoji", channel_id: "111", timestamp: iso(5), content: "see this", message_reference: { message_id: "customEmoji" } }),
+        raw({ id: "emojiAtLimit", channel_id: "111", timestamp: iso(6), content: "a".repeat(98) + token }),
+        raw({ id: "replyAtLimit", channel_id: "111", timestamp: iso(7), content: "keep the token", message_reference: { message_id: "emojiAtLimit" } }),
+        raw({ id: "emojiPastLimit", channel_id: "111", timestamp: iso(8), content: "b".repeat(101) + token }),
+        raw({ id: "replyPastLimit", channel_id: "111", timestamp: iso(9), content: "do not cut the tag", message_reference: { message_id: "emojiPastLimit" } }),
+      ],
+    },
+  });
+  after(t, host);
+  const state = await openChannel(host, "111");
+  const byId = Object.fromEntries(state.messages.map((m) => [m.id, m]));
+  assert.equal(byId.mention1.mentionsMe, true);
+  assert.equal(byId.mention1.content, "hello @Juuju, check this");
+  assert.equal(byId.mention2.mentionsMe, true);
+  assert.equal(Object.prototype.hasOwnProperty.call(byId.otherMention, "mentionsMe"), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(byId.replyEmoji, "mentionsMe"), false);
+  assert.equal(byId.replyEmoji.replyTo.messageId, "customEmoji");
+  assert.equal(byId.replyEmoji.replyTo.snippet, token);
+  assert.equal(byId.replyAtLimit.replyTo.snippet, "a".repeat(98) + token);
+  assert.equal(byId.replyPastLimit.replyTo.snippet, "b".repeat(100) + "...");
+  assert.equal(byId.replyPastLimit.replyTo.snippet.includes("<a:"), false);
 });
 
 test("multiple channels open at once, stay independent, and gateway updates only touch their channel", async (t) => {
@@ -909,7 +943,7 @@ test("reply sends message_reference to Discord and pushes a reply preview in sta
     return sent && sent.replyTo ? s : null;
   });
   const sent = state.messages.find((m) => m.author.id === "me" && m.content === "this is the reply");
-  assert.deepEqual(sent.replyTo, { authorId: "u-budi", authorName: "Budi", avatarUrl: "https://cdn.discordapp.com/embed/avatars/0.png", snippet: "original message to reply to" });
+  assert.deepEqual(sent.replyTo, { messageId: "10001", authorId: "u-budi", authorName: "Budi", avatarUrl: "https://cdn.discordapp.com/embed/avatars/0.png", snippet: "original message to reply to" });
   assert.equal(sent.rawContent, "this is the reply");
 });
 

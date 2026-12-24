@@ -1,5 +1,5 @@
 // @description Pop out any channel or DM into separate always-on-top MiniChat windows. Multiple pop-outs can stay open at once.
-// @version 3.2.0
+// @version 3.3.0
 // @author RawryJuuju
 // @platform desktop
 // @permissions gateway discord http
@@ -354,11 +354,38 @@
     return out;
   }
 
+  // Reply snippets keep Discord emoji tokens intact for the markdown renderer.
+  // Counts a custom emoji token as one visible character and never cuts a tag.
+  function truncateReplySnippet(content, max) {
+    var out = "";
+    var count = 0;
+    var i = 0;
+    var token = /^<a?:[A-Za-z0-9_~]{1,32}:\d{1,24}>/;
+    while (i < content.length) {
+      var rest = content.slice(i);
+      var match = rest.match(token);
+      if (match) {
+        if (count + 1 > max) return out.replace(/\s+$/, "") + "...";
+        out += match[0];
+        count += 1;
+        i += match[0].length;
+        continue;
+      }
+      var cp = rest.codePointAt(0);
+      var ch = String.fromCodePoint(cp);
+      if (count + 1 > max) return out.replace(/\s+$/, "") + "...";
+      out += ch;
+      count += 1;
+      i += ch.length;
+    }
+    return out;
+  }
+
   function replySnippet(message) {
     if (!message) return "";
-    var content = typeof message.content === "string" ? message.content : "";
+    var content = resolveMentions(message);
     content = content.replace(/\s*\n+\s*/g, " ").replace(/\s{2,}/g, " ").trim();
-    if (content) return truncateText(content, 90);
+    if (content) return truncateReplySnippet(content, 100);
     var files = Array.isArray(message.attachments) ? message.attachments : [];
     if (files.length && files[0] && files[0].filename) return "[file] " + cleanInline(files[0].filename, 60);
     var embeds = Array.isArray(message.embeds) ? message.embeds : [];
@@ -401,10 +428,15 @@
     return best ? hexColor(best.color) : null;
   }
 
-  function primaryGuildTag(author) {
-    var primary = author && author.primary_guild;
-    if (!primary || typeof primary !== "object" || primary.identity_enabled !== true) return "";
-    return cleanInline(typeof primary.tag === "string" ? primary.tag : "", 20);
+  function messageMentionsSelf(message) {
+    var self = selfUserId();
+    if (!self || !message) return false;
+    var mentions = Array.isArray(message.mentions) ? message.mentions : [];
+    for (var i = 0; i < mentions.length; i++) {
+      if (mentions[i] && mentions[i].id === self) return true;
+    }
+    var content = typeof message.content === "string" ? message.content : "";
+    return content.indexOf("<@" + self + ">") !== -1 || content.indexOf("<@!" + self + ">") !== -1;
   }
 
   // Discord renders role names in the highest colored role. Phoenix caches the
@@ -493,6 +525,7 @@
     }
     if (!ref || typeof ref !== "object") return null;
     var reply = {
+      messageId: typeof ref.id === "string" ? ref.id : (message.message_reference && typeof message.message_reference.message_id === "string" ? message.message_reference.message_id : ""),
       authorId: ref.author && typeof ref.author.id === "string" ? ref.author.id : "",
       authorName: displayName(ref.author),
       avatarUrl: avatarUrlFor(ref.author),
@@ -506,8 +539,6 @@
     }
     var color = memberRoleColor(colorSource, session);
     if (color) reply.authorColor = color;
-    var guildTag = primaryGuildTag(ref.author);
-    if (guildTag) reply.guildTag = guildTag;
     return reply;
   }
 
@@ -532,8 +563,6 @@
     };
     var authorColor = memberRoleColor(message, session);
     if (authorColor) normalizedAuthor.color = authorColor;
-    var guildTag = primaryGuildTag(author);
-    if (guildTag) normalizedAuthor.guildTag = guildTag;
     var out = {
       id: message.id,
       author: normalizedAuthor,
@@ -549,6 +578,7 @@
       replyTo: buildReplyTo(message, session),
       system: system
     };
+    if (messageMentionsSelf(message)) out.mentionsMe = true;
     return out;
   }
 
