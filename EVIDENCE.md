@@ -19,6 +19,7 @@ The installed plugin was byte-identical to `src/MiniChat.js` after deployment. F
   - 6 markdown and HTML sanitization tests in `tests/markdown.test.cjs`.
   - 13 helper contract and English-copy tests in `tests/helper-contract.test.cjs`.
 - `npm run check`: clean syntax checks for the plugin, main process, preload, renderer, markdown renderer and bundled emoji catalog.
+- GitHub Actions CI: **success** on Node.js 22 and Node.js 24 for commit `f717fed` (Windows runner, syntax checks and full test suite). The first CI run exposed a CRLF-sensitive test regex; the test now accepts LF and CRLF, and `.gitattributes` normalizes text files to LF.
 - New emoji tests:
   - Mock Phoenix store `guild_emojis` row is queried with a bound guild ID. Available static and animated emojis are returned with PNG or GIF CDN URLs; unavailable emojis are filtered out.
   - DM without a guild returns an empty server-emoji list without reading the store.

@@ -160,7 +160,7 @@ npm test
 - `npm run check`: syntax check for the plugin, main process, preload, renderer, markdown renderer and bundled emoji catalog.
 - The test harness uses a fake Phoenix host, in-memory helper bridge, fake Discord HTTP responses, fake guild emojis and fake members. It does not touch your Discord account.
 
-Live verification for 2.5.0 was done on Windows in a test server: opened a pop-out from the channel header, sent a temporary message, opened the picker, saw both standard categories and the server's custom emoji, selected standard 🔥 and custom `:1_:` reactions, saw both appear with `me=true`, captured the picker, removed both reactions through the reaction chips, then deleted the temporary message. The helper restarted normally afterward and reported zero open windows. Zoom was also verified live: changing 100% to 110% moved `devicePixelRatio` from 1 to 1.1 and CSS width from 390 to 355 while the OS bounds stayed 390 x 583. See [EVIDENCE.md](EVIDENCE.md) for detailed internal records if included in your checkout.
+Live verification for 2.5.0 was done on Windows in a test server: opened a pop-out from the channel header, sent a temporary message, opened the picker, saw both standard categories and the server's custom emoji, selected standard 🔥 and custom `:1_:` reactions, saw both appear with `me=true`, captured the picker, removed both reactions through the reaction chips, then deleted the temporary message. The helper restarted normally afterward and reported zero open windows. Zoom was also verified live: changing 100% to 110% moved `devicePixelRatio` from 1 to 1.1 and CSS width from 390 to 355 while the OS bounds stayed 390 x 583. See [EVIDENCE.md](EVIDENCE.md) for the detailed verification record.
 
 ## Known limitations
 
