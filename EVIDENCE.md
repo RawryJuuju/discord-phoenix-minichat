@@ -22,7 +22,7 @@ Version 2.5.1 is a cleanup release. It changes author metadata, removes dead cod
   - 14 helper contract tests in `tests/helper-contract.test.cjs`, including author metadata and the packaging locale prune script.
 - `npm run check`: clean syntax checks for the plugin, main process, preload, renderer, markdown renderer, bundled emoji catalog and prune script.
 - Tests were re-run after deleting local `companion/dist` and `companion/node_modules`; root tests and checks need only Node.js and still passed **54/54**.
-- GitHub Actions CI runs the checks and tests on Windows with Node.js 22 and 24. CI passed for the 2.5.0 commits and is expected to run again for 2.5.1; final status is visible on the repository Actions page.
+- GitHub Actions CI passes on Windows with Node.js 22 and 24. The 2.5.1 cleanup commit `69c34e5` passed both jobs (run 51595378320); the 2.5.0 commits also passed.
 - New emoji tests cover Phoenix `guild_emojis` cache lookup with a bound guild ID, static/animated CDN URLs, filtering unavailable emojis, empty server list for DMs, bridge/preload/plugin wiring, bundled catalog size/names and standard emoji button titles. English-copy checks protect translated static and dynamic strings. A test guards the title bug found during live testing where standard buttons briefly had `:undefined:` titles.
 
 ## Resource usage, final 2.5.1 build
