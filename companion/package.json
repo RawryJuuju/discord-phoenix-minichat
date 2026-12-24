@@ -1,0 +1,19 @@
+{
+  "name": "minichat-helper",
+  "productName": "MiniChat Helper",
+  "version": "2.5.0",
+  "description": "Local Electron helper that renders always-on-top MiniChat pop-out windows for Discord Phoenix via Sunbird",
+  "main": "main.js",
+  "private": true,
+  "author": "Juujuarch",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test ../tests/markdown.test.cjs ../tests/helper-contract.test.cjs",
+    "package": "electron-packager . MiniChatHelper --platform=win32 --arch=x64 --out=dist --overwrite --icon=app/icon.ico --win32metadata.CompanyName=MiniChat --win32metadata.FileDescription=MiniChatHelper --win32metadata.ProductName=MiniChatHelper"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2"
+  }
+}

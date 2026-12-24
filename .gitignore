@@ -1,0 +1,18 @@
+# dependencies and build output
+node_modules/
+companion/node_modules/
+companion/dist/
+*.asar
+
+# local runtime data and logs
+*.log
+.env
+.env.*
+preferences.json
+windows.json
+
+# private local verification material and legacy prototype
+screenshots/
+evidence/
+PLAN.md
+legacy-v1.0.0/

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en" class="theme-dark">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src https: http: data:; media-src https: http:; connect-src 'none'; font-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MiniChat</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="titlebar">
+      <div class="title-left">
+        <svg class="mc-logo" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4.2 4.5h15.6c1.2 0 2.2 1 2.2 2.2v8.4c0 1.2-1 2.2-2.2 2.2H10l-4.5 3.4v-3.4h-1.3c-1.2 0-2.2-1-2.2-2.2V6.7c0-1.2 1-2.2 2.2-2.2Z" fill="currentColor"/>
+          <path d="M7 9.4h10M7 12.7h6.4" stroke="var(--logo-cut)" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+        </svg>
+        <span class="mc-word">MiniChat</span>
+      </div>
+      <div class="title-center">
+        <span id="chan-glyph" class="chan-glyph" aria-hidden="true">#</span>
+        <span id="chan-title" class="chan-title">Loading channel...</span>
+      </div>
+      <div class="title-actions">
+        <button id="jump-chat-btn" class="icon-btn jump-chat-btn" type="button" title="Open in Discord and close pop-out" aria-label="Open in Discord and close pop-out">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h8v2H7v10h10v-6h2v8H5V5Zm9 0h5v5h-2V8.4l-5.3 5.3-1.4-1.4L15.6 7H14V5Z" fill="currentColor"/></svg>
+        </button>
+        <button id="refresh-btn" class="icon-btn" type="button" title="Reload messages" aria-label="Reload messages">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 8.2V4.5l-1.8 1.8A8 8 0 1 0 20 12h-2.2a5.8 5.8 0 1 1-2-4.4L13.5 10H19V8.2Z" fill="currentColor"/></svg>
+        </button>
+        <button id="zoom-out-btn" class="icon-btn zoom-btn" type="button" title="Zoom out" aria-label="Zoom out">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.4 15.4 21 21M7.5 10.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+        </button>
+        <button id="zoom-in-btn" class="icon-btn zoom-btn" type="button" title="Zoom in" aria-label="Zoom in">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.4 15.4 21 21M7.5 10.5h6M10.5 7.5v6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+        </button>
+        <button id="min-btn" class="icon-btn" type="button" title="Minimize" aria-label="Minimize window">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <button id="close-btn" class="icon-btn close-btn" type="button" title="Close pop-out" aria-label="Close pop-out">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 6.2 17.8 17.8M17.8 6.2 6.2 17.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="banner" class="banner hidden" role="alert"></div>
+
+    <main id="scroller" class="scroller" tabindex="0" aria-label="Channel message history">
+      <div id="loading-state" class="state-view loading-state" role="status">
+        <div class="loading-avatar shimmer"></div>
+        <div class="loading-lines">
+          <div class="loading-line short shimmer"></div>
+          <div class="loading-line shimmer"></div>
+          <div class="loading-line medium shimmer"></div>
+          <div class="loading-line short shimmer"></div>
+        </div>
+        <span class="loading-caption">Loading messages...</span>
+      </div>
+      <div id="empty-state" class="state-view empty-state hidden">
+        <div class="empty-art" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M4.2 4.5h15.6c1.2 0 2.2 1 2.2 2.2v8.4c0 1.2-1 2.2-2.2 2.2H10l-4.5 3.4v-3.4h-1.3c-1.2 0-2.2-1-2.2-2.2V6.7c0-1.2 1-2.2 2.2-2.2Z" fill="currentColor"/></svg>
+        </div>
+        <div class="empty-title">No messages yet</div>
+        <div class="empty-sub">Start the conversation from the box below.</div>
+      </div>
+      <div id="messages" class="messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
+    </main>
+
+    <button id="jump-btn" class="jump-btn hidden" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v14m0 0 5.2-5.2M12 18.5l-5.2-5.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <span>Jump to latest</span>
+    </button>
+
+    <footer class="composer-wrap">
+      <div id="typing" class="typing hidden" role="status" aria-live="polite">
+        <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span id="typing-text"></span>
+      </div>
+      <div id="reply-banner" class="reply-banner hidden" role="status">
+        <span class="reply-banner-bar" aria-hidden="true"></span>
+        <span id="reply-banner-text" class="reply-banner-text"></span>
+        <button id="reply-cancel-btn" class="reply-cancel-btn" type="button" title="Cancel reply" aria-label="Cancel reply">×</button>
+      </div>
+      <div id="mention-popup" class="mention-popup hidden" role="listbox" aria-label="Mention suggestions"></div>
+      <div class="composer">
+        <textarea id="input" rows="1" maxlength="4000" placeholder="Message #channel" aria-label="Write a message" spellcheck="true" autocomplete="off"></textarea>
+        <button id="send-btn" class="send-btn" type="button" title="Send message (Enter)" aria-label="Send message" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21.6 12 3.4 3.6l.02 6.53L15 12 3.42 13.87 3.4 20.4Z" fill="currentColor"/></svg>
+        </button>
+      </div>
+      <div class="composer-meta">
+        <span id="status" class="status" role="status" aria-live="polite"></span>
+        <span id="char-count" class="char-count hidden" aria-hidden="true"></span>
+      </div>
+    </footer>
+
+    <div id="emoji-picker" class="emoji-picker hidden" role="dialog" aria-label="Discord emoji picker">
+      <div class="emoji-picker-head">
+        <span class="emoji-picker-title">Discord emojis</span>
+        <button id="emoji-picker-close" class="emoji-picker-close" type="button" title="Close emoji picker" aria-label="Close emoji picker">×</button>
+      </div>
+      <div class="emoji-picker-search-row">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.4 15.4 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+        <input id="emoji-search" class="emoji-search" type="search" placeholder="Search Discord emojis" aria-label="Search Discord emojis" autocomplete="off" spellcheck="false">
+      </div>
+      <div id="emoji-picker-list" class="emoji-picker-list" role="listbox" aria-label="Available emojis"></div>
+      <div id="emoji-picker-foot" class="emoji-picker-foot">Standard Discord emojis and this server's custom emojis</div>
+    </div>
+  </div>
+  <script src="discord-emojis.js"></script>
+  <script src="markdown.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

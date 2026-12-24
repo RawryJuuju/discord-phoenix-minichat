@@ -1,0 +1,20 @@
+{
+  "name": "discord-phoenix-minichat",
+  "version": "2.5.0",
+  "private": true,
+  "license": "MIT",
+  "author": "Juujuarch",
+  "homepage": "https://github.com/RawryJuuju/discord-phoenix-minichat#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RawryJuuju/discord-phoenix-minichat.git"
+  },
+  "bugs": {
+    "url": "https://github.com/RawryJuuju/discord-phoenix-minichat/issues"
+  },
+  "description": "Always-on-top MiniChat pop-out windows for Discord Phoenix via Sunbird, with a local Electron helper.",
+  "scripts": {
+    "test": "node --test tests/minichat.test.cjs tests/markdown.test.cjs tests/helper-contract.test.cjs",
+    "check": "node --check src/MiniChat.js && node --check companion/main.js && node --check companion/preload.js && node --check companion/app/renderer.js && node --check companion/app/markdown.js && node --check companion/app/discord-emojis.js"
+  }
+}
