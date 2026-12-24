@@ -20,16 +20,16 @@ const capability = JSON.parse(read("helper", "capabilities", "default.json"));
 const cargo = read("helper", "Cargo.toml");
 const cargoLock = read("helper", "Cargo.lock");
 
-test("plugin and Rust helper share version 3.0.0, author, port and loopback token", () => {
-  assert.equal(pkg.version, "3.0.0");
+test("plugin and Rust helper share version 3.1.0, author, port and loopback token", () => {
+  assert.equal(pkg.version, "3.1.0");
   assert.equal(pkg.author, "RawryJuuju");
   assert.equal(pkg.license, "MIT");
   assert.equal(pkg.repository.url, "git+https://github.com/RawryJuuju/discord-phoenix-minichat.git");
-  assert.equal(tauri.version, "3.0.0");
+  assert.equal(tauri.version, "3.1.0");
   assert.match(cargo, /^name = "minichat-helper"$/m);
-  assert.match(cargo, /^version = "3\.0\.0"$/m);
+  assert.match(cargo, /^version = "3\.1\.0"$/m);
   assert.match(cargo, /^authors = \["RawryJuuju"\]$/m);
-  assert.match(plugin, /@version 3\.0\.0/);
+  assert.match(plugin, /@version 3\.1\.0/);
   assert.match(plugin, /@author RawryJuuju/);
   assert.match(plugin, /@permissions gateway discord http/);
   assert.match(plugin, /HELPER_BASE = "http:\/\/127\.0\.0\.1:37821"/);
@@ -173,7 +173,30 @@ test("Rust helper hardens localhost bridge, body limits, input validation, and r
   assert.match(rust, /\.incognito\(|\.data_directory\(/);
   assert.match(rust, /matches!\(parsed\.scheme\(\), "http" \| "https"\)/);
   assert.match(rust, /ShellExecuteW/);
-  assert.doesNotMatch(rust, /std::process::Command|Command::new|eval\(|\.execute\(/);
+  // The only child process is the helper's own --serve process, launched by the hidden attach supervisor.
+  assert.equal((rust.match(/Command::new\(/g) || []).length, 1);
+  assert.match(rust, /Command::new\(&executable\)\s*\.arg\("--serve"\)\s*\.stdin\(Stdio::null\(\)\)\s*\.stdout\(Stdio::null\(\)\)\s*\.stderr\(Stdio::null\(\)\)\s*\.spawn\(\)/);
+  assert.doesNotMatch(rust, /cmd\.exe|powershell|pwsh|\/c\b|eval\(|\.execute\(/i);
+});
+
+test("helper is iconless and attached to Discord lifecycle rather than the tray", () => {
+  assert.doesNotMatch(rust, /TrayIconBuilder|tauri::tray|TrayIconEvent|tray\.png|create_tray|"Quit"/);
+  assert.doesNotMatch(cargo, /tray-icon|image-png/);
+  assert.equal(fs.existsSync(path.join(root, "helper", "icons", "tray.png")), false);
+  assert.match(rust, /const SUPERVISOR_MUTEX: &str = "Local\\\\MiniChatHelperAttachSupervisor";/);
+  assert.match(rust, /fn run_attach_supervisor\(\)/);
+  assert.match(rust, /const DISCORD_EXIT_GRACE: Duration = Duration::from_secs\(2\);/);
+  assert.match(rust, /win32::discord_running\(\)/);
+  assert.match(rust, /"Discord\.exe"/);
+  assert.match(rust, /"DiscordPTB\.exe"/);
+  assert.match(rust, /if missing_since\.elapsed\(\) >= DISCORD_EXIT_GRACE/);
+  assert.match(rust, /mark_shutting_down\(&shared\);\s*flush_bounds\(&shared\);\s*log\(&shared, "discord closed, helper stopping"\);\s*app\.exit\(0\);/);
+  assert.match(rust, /arg == "--attach"/);
+  assert.match(rust, /"discord closed, helper stopping"/);
+  assert.match(rust, /CreateToolhelp32Snapshot/);
+  assert.match(rust, /CreateMutexW/);
+  // Reviews can distinguish the intentional object ownership from arbitrary process execution.
+  assert.doesNotMatch(rust, /#\[tauri::command\][\s\S]{0,300}Command::new/);
 });
 
 test("reply path remains wired from renderer through Tauri bridge and Rust to message_reference", () => {
@@ -188,6 +211,20 @@ test("reply path remains wired from renderer through Tauri bridge and Rust to me
   assert.match(renderer, /replying to @/i);
   assert.match(style, /\.message\.has-reply \{ display: grid; grid-template-columns: 40px minmax\(0, 1fr\);/);
   assert.match(style, /\.reply \{ grid-column: 1 \/ -1;/);
+});
+
+test("replies that target the current user use Discord-style mention highlight without coloring other replies", () => {
+  assert.match(plugin, /authorId: ref\.author && typeof ref\.author\.id === "string" \? ref\.author\.id : "",/);
+  assert.match(renderer, /function isReplyToMe\(message\)/);
+  assert.match(renderer, /message\.replyTo\.authorId === ui\.data\.selfId/);
+  assert.match(renderer, /if \(isReplyToMe\(message\)\) cls\.push\('reply-to-me'\);/);
+  assert.match(style, /\.message\.reply-to-me \{ background: var\(--reply-me-bg\); box-shadow: inset 3px 0 0 var\(--reply-me-accent\); \}/);
+  assert.match(style, /\.message\.reply-to-me:hover \{ background: var\(--reply-me-bg-hover\); \}/);
+  assert.match(style, /\.message\.reply-to-me \.reply-hook \{ border-color: var\(--reply-me-accent\); opacity: 0\.95; \}/);
+  assert.match(style, /\.message\.reply-to-me \.reply-author \{ color: var\(--reply-me-text\);/);
+  assert.match(style, /--reply-me-bg: rgba\(240, 178, 50, 0\.11\);/);
+  assert.match(style, /--reply-me-bg: rgba\(240, 178, 50, 0\.18\);/);
+  assert.doesNotMatch(renderer, /message\.replyTo\.authorName ===|replyTo\.authorName === ui\.data/);
 });
 
 test("quick reaction, Discord emoji picker, and display zoom remain present in the Rust build", () => {
@@ -251,7 +288,8 @@ test("all active interface copy and project documentation are English", () => {
   for (const text of ["Message count", "Always on top", "MiniChat window theme", "Failed to load:", "Message is too long."]) {
     assert.ok(plugin.includes(text), "missing English plugin copy: " + text);
   }
-  assert.ok(rust.includes("Open pop-outs from the MiniChat button in Discord"));
+  assert.ok(rust.includes("discord closed, helper stopping"));
+  assert.ok(rust.includes("helper child started pid="));
   assert.match(renderer, /DateTimeFormat\('en-US'/);
   for (const name of ["README.md", "EVIDENCE.md", "SECURITY.md", "THIRD_PARTY_NOTICES.md"]) {
     assert.doesNotMatch(read(name), /\b(?:yang|dan|untuk|dengan|tidak|belum|sudah|adalah|dari|pada|dalam|untuk)\b/i, name + " has Indonesian text");

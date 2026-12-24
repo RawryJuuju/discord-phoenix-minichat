@@ -1,8 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 //! MiniChat native helper: Rust owns the loopback bridge, window lifecycle,
-//! persisted settings, tray and zoom. The renderer is a local bundled WebView2
-//! page with a minimal event/drag capability set and channel-scoped commands.
+//! persisted settings, Discord-attached process lifecycle and zoom. The
+//! renderer is a local bundled WebView2 page with a minimal event/drag
+//! capability set and channel-scoped commands.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -10,12 +11,10 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
 use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use subtle::ConstantTimeEq;
-use tauri::image::Image;
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
-use tauri::tray::TrayIconBuilder;
 use tauri::webview::{PageLoadEvent, PageLoadPayload};
 use tauri::{
     AppHandle, Emitter, EventTarget, Manager, RunEvent, State, WebviewUrl, WebviewWindow,
@@ -38,6 +37,12 @@ const ZOOM_STEPS: [f64; 6] = [0.8, 0.9, 1.0, 1.1, 1.25, 1.5];
 const DEFAULT_ZOOM_INDEX: usize = 2;
 const LABEL_PREFIX: &str = "minichat-";
 const POLL_STALE_AFTER: Duration = Duration::from_secs(20);
+const DISCORD_EXIT_GRACE: Duration = Duration::from_secs(2);
+const SUPERVISOR_MUTEX: &str = "Local\\MiniChatHelperAttachSupervisor";
+const SUPERVISOR_POLL: Duration = Duration::from_millis(1500);
+const DISCORD_CHECK_EVERY_TICKS: u32 = 6;
+const SUPERVISOR_SPAWN_COOLDOWN: Duration = Duration::from_secs(5);
+const SUPERVISOR_FORCE_EXIT_AFTER: Duration = Duration::from_secs(12);
 
 #[derive(Clone, Debug)]
 struct Config {
@@ -170,6 +175,20 @@ fn log(shared: &Inner, message: impl AsRef<str>) {
         let _ = writeln!(file, "{line}");
     }
     if shared.config.stdio {
+        println!("{line}");
+    }
+}
+
+fn attach_log(config: &Config, message: impl AsRef<str>) {
+    let line = format!("{} attach: {}", now_ms(), message.as_ref());
+    if let Ok(mut file) = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(config.log_path())
+    {
+        let _ = writeln!(file, "{line}");
+    }
+    if config.stdio {
         println!("{line}");
     }
 }
@@ -1310,6 +1329,7 @@ fn serve_http(server: Server, app: AppHandle, shared: Arc<Inner>) {
 
 fn housekeeping_loop(app: AppHandle, shared: Arc<Inner>) {
     let mut ticks: u32 = 0;
+    let mut discord_missing_since: Option<Instant> = None;
     loop {
         std::thread::sleep(Duration::from_millis(250));
         if lock(&shared).shutting_down {
@@ -1317,6 +1337,22 @@ fn housekeeping_loop(app: AppHandle, shared: Arc<Inner>) {
         }
         ticks = ticks.wrapping_add(1);
         flush_bounds(&shared);
+        // Process snapshots cost real CPU on a busy machine; check Discord
+        // about every 1.5 seconds instead of on every housekeeping tick.
+        if ticks.is_multiple_of(DISCORD_CHECK_EVERY_TICKS) {
+            if win32::discord_running() {
+                discord_missing_since = None;
+            } else {
+                let missing_since = *discord_missing_since.get_or_insert_with(Instant::now);
+                if missing_since.elapsed() >= DISCORD_EXIT_GRACE {
+                    mark_shutting_down(&shared);
+                    flush_bounds(&shared);
+                    log(&shared, "discord closed, helper stopping");
+                    app.exit(0);
+                    break;
+                }
+            }
+        }
         if !ticks.is_multiple_of(20) {
             continue;
         }
@@ -1346,41 +1382,217 @@ fn housekeeping_loop(app: AppHandle, shared: Arc<Inner>) {
     }
 }
 
-fn create_tray(app: &tauri::App) -> tauri::Result<()> {
-    let title = MenuItem::with_id(
-        app,
-        "title",
-        format!("MiniChat Helper {VERSION}"),
-        false,
-        None::<&str>,
-    )?;
-    let hint = MenuItem::with_id(
-        app,
-        "hint",
-        "Open pop-outs from the MiniChat button in Discord",
-        false,
-        None::<&str>,
-    )?;
-    let separator = PredefinedMenuItem::separator(app)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&title, &hint, &separator, &quit])?;
-    let icon = Image::from_bytes(include_bytes!("../icons/tray.png"))?;
-    TrayIconBuilder::with_id("minichat-tray")
-        .icon(icon)
-        .tooltip("MiniChat Helper")
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| {
-            if event.id().as_ref() == "quit" {
-                if let Some(state) = app.try_state::<Arc<Inner>>() {
-                    mark_shutting_down(state.inner());
-                    flush_bounds(state.inner());
-                }
-                app.exit(0);
-            }
+fn tcp_bridge_up(addr: &str) -> bool {
+    addr.parse::<std::net::SocketAddr>()
+        .map(|socket| {
+            std::net::TcpStream::connect_timeout(&socket, Duration::from_millis(150)).is_ok()
         })
-        .build(app)?;
-    Ok(())
+        .unwrap_or(false)
+}
+
+// The `--attach` process is a tiny, iconless supervisor started at sign-in.
+// It stays hidden while Windows is open, launches the real helper only while
+// Discord.exe is alive, and waits silently for the next Discord launch.
+fn run_attach_supervisor() {
+    let config = Config::from_env();
+    let _ = fs::create_dir_all(&config.data_dir);
+    let Some(_mutex) = win32::acquire_supervisor_mutex(SUPERVISOR_MUTEX) else {
+        return;
+    };
+    let executable = match std::env::current_exe() {
+        Ok(path) => path,
+        Err(error) => {
+            attach_log(&config, format!("cannot locate helper executable: {error}"));
+            return;
+        }
+    };
+    let bridge = format!("{HOST}:{}", config.port);
+    let mut child: Option<Child> = None;
+    let mut last_spawn: Option<Instant> = None;
+    let mut discord_missing_since: Option<Instant> = None;
+    attach_log(
+        &config,
+        format!(
+            "supervisor started pid={} waiting for Discord",
+            std::process::id()
+        ),
+    );
+    loop {
+        if let Some(running) = child.as_mut() {
+            match running.try_wait() {
+                Ok(Some(_)) => {
+                    child = None;
+                    discord_missing_since = None;
+                    last_spawn = Some(Instant::now());
+                    attach_log(&config, "helper child exited");
+                }
+                Ok(None) => {}
+                Err(_) => {}
+            }
+        }
+        let discord = win32::discord_running();
+        let bridge_up = if child.is_some() {
+            true
+        } else {
+            tcp_bridge_up(&bridge)
+        };
+        if discord {
+            discord_missing_since = None;
+            let cooled_down = last_spawn
+                .map(|at| at.elapsed() >= SUPERVISOR_SPAWN_COOLDOWN)
+                .unwrap_or(true);
+            if child.is_none() && !bridge_up && cooled_down {
+                let spawned = Command::new(&executable)
+                    .arg("--serve")
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .spawn();
+                match spawned {
+                    Ok(process) => {
+                        attach_log(
+                            &config,
+                            format!("helper child started pid={}", process.id()),
+                        );
+                        child = Some(process);
+                        last_spawn = Some(Instant::now());
+                    }
+                    Err(error) => {
+                        attach_log(&config, format!("helper child spawn failed: {error}"));
+                        last_spawn = Some(Instant::now());
+                    }
+                }
+            }
+        } else if let Some(running) = child.as_mut() {
+            let missing_since = *discord_missing_since.get_or_insert_with(Instant::now);
+            if missing_since.elapsed() >= SUPERVISOR_FORCE_EXIT_AFTER {
+                let _ = running.kill();
+                let _ = running.wait();
+                child = None;
+                discord_missing_since = None;
+                last_spawn = Some(Instant::now());
+                attach_log(&config, "helper child stopped after Discord exit");
+            }
+        } else {
+            discord_missing_since = None;
+        }
+        std::thread::sleep(SUPERVISOR_POLL);
+    }
+}
+
+#[cfg(windows)]
+mod win32 {
+    use std::ffi::{c_void, OsString};
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+
+    const ERROR_ALREADY_EXISTS: u32 = 183;
+    const TH32CS_SNAPPROCESS: u32 = 0x0000_0002;
+    const DISCORD_PROCESS_NAMES: [&str; 4] = [
+        "Discord.exe",
+        "DiscordPTB.exe",
+        "DiscordCanary.exe",
+        "DiscordDevelopment.exe",
+    ];
+
+    #[repr(C)]
+    struct ProcessEntry32W {
+        dw_size: u32,
+        cnt_usage: u32,
+        th32_process_id: u32,
+        th32_default_heap_id: usize,
+        th32_module_id: u32,
+        cnt_threads: u32,
+        th32_parent_process_id: u32,
+        pc_pri_class_base: i32,
+        dw_flags: u32,
+        sz_exe_file: [u16; 260],
+    }
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateMutexW(
+            lp_mutex_attributes: *mut c_void,
+            b_initial_owner: i32,
+            lp_name: *const u16,
+        ) -> *mut c_void;
+        fn GetLastError() -> u32;
+        fn CloseHandle(h_object: *mut c_void) -> i32;
+        fn CreateToolhelp32Snapshot(dw_flags: u32, th32_process_id: u32) -> *mut c_void;
+        fn Process32FirstW(h_snapshot: *mut c_void, lppe: *mut ProcessEntry32W) -> i32;
+        fn Process32NextW(h_snapshot: *mut c_void, lppe: *mut ProcessEntry32W) -> i32;
+    }
+
+    pub struct MutexGuard(*mut c_void);
+
+    impl Drop for MutexGuard {
+        fn drop(&mut self) {
+            unsafe {
+                CloseHandle(self.0);
+            }
+        }
+    }
+
+    pub fn acquire_supervisor_mutex(name: &str) -> Option<MutexGuard> {
+        let wide: Vec<u16> = std::ffi::OsStr::new(name)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let handle = unsafe { CreateMutexW(std::ptr::null_mut(), 0, wide.as_ptr()) };
+        if handle.is_null() {
+            return None;
+        }
+        if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+            unsafe {
+                CloseHandle(handle);
+            }
+            return None;
+        }
+        Some(MutexGuard(handle))
+    }
+
+    pub fn discord_running() -> bool {
+        let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
+        if snapshot.is_null() || snapshot == (-1isize as *mut c_void) {
+            return false;
+        }
+        let mut entry: ProcessEntry32W = unsafe { std::mem::zeroed() };
+        entry.dw_size = std::mem::size_of::<ProcessEntry32W>() as u32;
+        let mut found = false;
+        let mut more = unsafe { Process32FirstW(snapshot, &mut entry) } != 0;
+        while more {
+            let end = entry
+                .sz_exe_file
+                .iter()
+                .position(|&unit| unit == 0)
+                .unwrap_or(entry.sz_exe_file.len());
+            let raw_name = OsString::from_wide(&entry.sz_exe_file[..end]);
+            let name = raw_name.to_string_lossy();
+            if DISCORD_PROCESS_NAMES
+                .iter()
+                .any(|candidate| name.eq_ignore_ascii_case(candidate))
+            {
+                found = true;
+                break;
+            }
+            more = unsafe { Process32NextW(snapshot, &mut entry) } != 0;
+        }
+        unsafe {
+            CloseHandle(snapshot);
+        }
+        found
+    }
+}
+
+#[cfg(not(windows))]
+mod win32 {
+    use super::*;
+    pub struct MutexGuard;
+    pub fn acquire_supervisor_mutex(_name: &str) -> Option<MutexGuard> {
+        None
+    }
+    pub fn discord_running() -> bool {
+        false
+    }
 }
 
 fn focus_newest_window(app: &AppHandle) {
@@ -1399,6 +1611,11 @@ fn focus_newest_window(app: &AppHandle) {
 }
 
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|arg| arg == "--attach") {
+        run_attach_supervisor();
+        return;
+    }
     let config = Config::from_env();
     let shared = Arc::new(Inner::new(config));
     let builder = tauri::Builder::default()
@@ -1427,7 +1644,6 @@ fn main() {
         .setup(move |app| {
             let shared = app.state::<Arc<Inner>>().inner().clone();
             let handle = app.handle().clone();
-            create_tray(app)?;
             let bind = format!("{HOST}:{}", shared.config.port);
             let server = Server::http(bind.as_str()).map_err(|err| {
                 log(&shared, format!("server failed {err}"));
@@ -1465,7 +1681,7 @@ fn main() {
             if let Some(state) = app_handle.try_state::<Arc<Inner>>() {
                 let shutting_down = lock(state.inner()).shutting_down;
                 if !shutting_down {
-                    // Keep the tray helper alive after the last pop-out closes.
+                    // Stay available while Discord runs, even with zero pop-outs.
                     api.prevent_exit();
                     return;
                 }

@@ -379,7 +379,7 @@ function createHost(options = {}) {
     if (headers["X-MiniChat-Token"] !== HELPER_TOKEN) return helperReply(403, { ok: false, error: "forbidden" });
     const p = requestUrl.pathname;
     if (method === "GET" && p === "/health") {
-      return helperReply(200, { ok: true, app: "minichat-helper", version: "3.0.0", pid: 1234, windows: Array.from(helper.windows) });
+      return helperReply(200, { ok: true, app: "minichat-helper", version: "3.1.0", pid: 1234, windows: Array.from(helper.windows) });
     }
     if (method === "GET" && p === "/windows") {
       return helperReply(200, { ok: true, channels: Array.from(helper.windows) });

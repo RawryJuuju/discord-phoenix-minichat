@@ -405,6 +405,10 @@
     return !!(ui.data && ui.data.selfId && message && message.author && message.author.id === ui.data.selfId);
   }
 
+  function isReplyToMe(message) {
+    return !!(ui.data && ui.data.selfId && message && message.replyTo && message.replyTo.authorId && message.replyTo.authorId === ui.data.selfId);
+  }
+
   function hasMyReaction(message, emojiName) {
     if (!message || !Array.isArray(message.reactions)) return false;
     return message.reactions.some((reaction) => reaction && reaction.me && !reaction.emojiId && (reaction.emojiName === emojiName || reaction.emoji === emojiName));
@@ -415,6 +419,7 @@
     if (grouped) cls.push('grouped');
     if (message.system) cls.push('system');
     if (message.replyTo) cls.push('has-reply');
+    if (isReplyToMe(message)) cls.push('reply-to-me');
     const own = isOwnMessage(message);
     const editing = !!(ui.editing && ui.editing.messageId === message.id);
     const confirming = !!(ui.confirmDelete && ui.confirmDelete === message.id) || !!(ui.pendingDelete && ui.pendingDelete.messageId === message.id);

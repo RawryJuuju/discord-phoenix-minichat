@@ -31,7 +31,7 @@ function iso(minute) {
 }
 
 test("manifest, header button, and settings are registered with pop-out defaults", async (t) => {
-  assert.match(SRC, /@version 3\.0\.0/);
+  assert.match(SRC, /@version 3\.1\.0/);
   assert.match(SRC, /@permissions gateway discord http/);
   assert.doesNotMatch(SRC, /console\.log/);
   const host = createHost();
@@ -130,7 +130,7 @@ test("normalization handles mentions, replies, attachments, embeds, stickers, po
 
   const m2 = state.messages[1];
   assert.equal(m2.content, "balasan @Dewi");
-  assert.deepEqual(m2.replyTo, { authorName: "Rina", avatarUrl: "https://cdn.discordapp.com/embed/avatars/0.png", snippet: "original message" });
+  assert.deepEqual(m2.replyTo, { authorId: "r1", authorName: "Rina", avatarUrl: "https://cdn.discordapp.com/embed/avatars/0.png", snippet: "original message" });
 
   const m4 = state.messages[2];
   assert.equal(m4.author.avatarUrl, "https://cdn.discordapp.com/avatars/u2/a_abc.gif?size=64");
@@ -858,7 +858,7 @@ test("reply sends message_reference to Discord and pushes a reply preview in sta
     return sent && sent.replyTo ? s : null;
   });
   const sent = state.messages.find((m) => m.author.id === "me" && m.content === "this is the reply");
-  assert.deepEqual(sent.replyTo, { authorName: "Budi", avatarUrl: "https://cdn.discordapp.com/embed/avatars/0.png", snippet: "original message to reply to" });
+  assert.deepEqual(sent.replyTo, { authorId: "u-budi", authorName: "Budi", avatarUrl: "https://cdn.discordapp.com/embed/avatars/0.png", snippet: "original message to reply to" });
   assert.equal(sent.rawContent, "this is the reply");
 });
 
